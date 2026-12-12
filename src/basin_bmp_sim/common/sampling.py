@@ -8,33 +8,14 @@ respecting optional bounds for loads and preserving signed BMP effects.
 from __future__ import annotations
 
 import numpy as np
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
-from basin_bmp_sim.common.units import convert_sampling_mapping
+from basin_bmp_sim.common.distributions import _percentile_number, _sampling_statistics
 from basin_bmp_sim.common.parameter_bounds import (
     ParameterBounds,
     physical_domain_for_sampling_kind,
     validate_scalar_in_domain,
 )
-
-
-def _first_present(mapping: Dict[str, float], names: Tuple[str, ...]) -> float:
-    """Return the first present alias from a validated statistics mapping.
-
-        Parameters
-        ----------
-        mapping : Dict[str, float]
-            Input mapping.
-        names : Tuple[str, ...]
-            Candidate aliases in precedence order.
-
-        Returns
-        -------
-        float
-            Value associated with the first matching alias.
-        
-    """
-    return next(mapping[name] for name in names if name in mapping)
 
 
 def _trunc_normal(
@@ -47,9 +28,9 @@ def _trunc_normal(
 ) -> np.ndarray:
     """Draw samples from an explicitly truncated normal distribution.
 
-    Bounds define the distribution support; they are not used to repair an
-    invalid draw after sampling. A deterministic ``sd == 0`` value outside
-    the support is therefore rejected.
+    Narrow intervals use uniform proposals accepted in proportion to the
+    normal density. Other intervals use normal proposals within the bounds.
+    A deterministic ``sd == 0`` value must lie inside the supplied support.
 
     Parameters
     ----------
@@ -76,6 +57,9 @@ def _trunc_normal(
     ValueError
         If the distribution definition is non-finite, has negative spread,
         has reversed bounds, or a deterministic value is outside the support.
+    RuntimeError
+        If a positive-width interval has no representable interior or the
+        rejection sampler cannot obtain enough samples.
     """
     mean = float(mean)
     sd = float(sd)
@@ -94,7 +78,7 @@ def _trunc_normal(
     if low is not None and high is not None and low > high:
         raise ValueError("Normal lower bound cannot exceed upper bound")
 
-    n = int(size or 1)
+    n = 1 if size is None else int(size)
     if n < 1:
         raise ValueError("Normal sample size must be >= 1")
 
@@ -121,17 +105,36 @@ def _trunc_normal(
             )
         return np.full(n, mean, dtype=float)
 
+    narrow = False
+    if low is not None and high is not None:
+        if low == high:
+            return np.full(n, low, dtype=float)
+        if np.nextafter(low, high) >= high:
+            raise RuntimeError("Truncated normal bounds have no representable interior")
+        narrow = high - low < 0.25 * sd
+        if narrow:
+            # The maximum density on the interval is at its closest point
+            # to the mean. Ratios to this maximum need no CDF subtraction.
+            mode = min(max(mean, low), high)
+
     out = np.empty(n, dtype=float)
     filled = 0
     batch = max(4, n)
     max_tries = 20
     tries = 0
     while filled < n and tries < max_tries:
-        x = self.rng.normal(mean, sd, size=batch)
-        if low is not None:
-            x = x[x >= low]
-        if high is not None:
-            x = x[x <= high]
+        if narrow:
+            x = self.rng.uniform(low, high, size=batch)
+            # Factor z(x)^2 - z(mode)^2 to avoid subtracting nearly
+            # equal squared distances in a narrow interval away from zero.
+            exponent = -0.5 * ((x - mode) / sd) * ((x - mean) / sd + (mode - mean) / sd)
+            x = x[self.rng.random(batch) < np.exp(exponent)]
+        else:
+            x = self.rng.normal(mean, sd, size=batch)
+            if low is not None:
+                x = x[x >= low]
+            if high is not None:
+                x = x[x <= high]
         k = min(len(x), n - filled)
         if k > 0:
             out[filled : filled + k] = x[:k]
@@ -140,15 +143,10 @@ def _trunc_normal(
         batch = min(max(batch * 2, n - filled), (n - filled) * 8 + 1024)
 
     if filled < n:
-        # A validated mean lies inside every explicit physical/support bound.
-        # Reusing it here is a numerical fallback for very low acceptance, not
-        # a correction of an invalid user value.
-        if not in_support(mean):
-            raise RuntimeError(
-                "Could not draw enough truncated-normal samples and the mean "
-                "is outside the requested support"
-            )
-        out[filled:] = mean
+        raise RuntimeError(
+            f"Could not draw {n} truncated-normal samples within [{low}, {high}] "
+            f"for mean={mean} and sd={sd}"
+        )
 
     return out
 
@@ -180,28 +178,17 @@ def _piecewise_quantile_sample(
     ValueError
         If either a minimum or maximum statistic is missing.
     """
-    cols = {str(k).lower(): v for k, v in stats.items()}
-
-    pts = []
-    if any(k in cols for k in ("min", "minimum", "p0")):
-        qmin = float(_first_present(cols, ("min", "minimum", "p0")))
-        pts.append((0.0, qmin))
-    else:
+    cols = _sampling_statistics(stats)
+    if "min" not in cols:
         raise ValueError("Piecewise sampler requires min")
-    percs = {}
-    for k, v in list(cols.items()):
-        if k.startswith("p") and k[1:].isdigit():
-            percs[int(k[1:])] = float(v)
-    for p in sorted(percs.keys()):
-        if 0 < p < 100:
-            pts.append((p / 100.0, percs[p]))
-
-    if any(k in cols for k in ("max", "maximum", "p100")):
-        qmax = float(_first_present(cols, ("max", "maximum", "p100")))
-        pts.append((1.0, qmax))
-    else:
+    if "max" not in cols:
         raise ValueError("Piecewise sampler requires max")
-    pts = sorted(pts, key=lambda t: t[0])
+    pts = [(0.0, cols["min"])]
+    pts.extend(sorted(
+        (q / 100.0, value) for key, value in cols.items()
+        if (q := _percentile_number(key)) is not None
+    ))
+    pts.append((1.0, cols["max"]))
 
     u = self.rng.uniform(0.0, 1.0, size=size)
     samples = np.empty(size, dtype=float)
@@ -215,6 +202,7 @@ def _piecewise_quantile_sample(
                     samples[i] = q0 + t * (q1 - q0)
                 break
     return samples
+
 
 def _sample_from_stats(
     self: Any,
@@ -262,7 +250,7 @@ def _sample_from_stats(
         "ia_ratio": "fraction",
         "percent": "percent",
     }.get(kind)
-    cols = convert_sampling_mapping(stats, expected_kind=unit_kind)
+    cols = _sampling_statistics(stats, expected_kind=unit_kind)
     domain: Optional[ParameterBounds] = physical_domain_for_sampling_kind(kind)
     if kind is not None and domain is None:
         raise ValueError(f"Unknown sampling kind: {kind!r}")
@@ -271,49 +259,20 @@ def _sample_from_stats(
     # the input-loading layer. Repeating those dictionary scans here would put
     # validation work inside the Monte Carlo hot path.
 
-    has_min = any(k in cols for k in ("min", "minimum", "p0"))
-    has_max = any(k in cols for k in ("max", "maximum", "p100"))
-    has_sd = any(k in cols for k in ("sd", "std"))
-    has_mean = any(k in cols for k in ("mean", "average", "avg"))
-    has_percentiles = any(
-        str(k).startswith("p") and str(k)[1:].isdigit() for k in cols
-    )
-
-    physical_low = domain.low if domain is not None else None
-    physical_high = domain.high if domain is not None else None
-
+    # Endpoint aliases p0 and p100 are already canonical min and max.
+    # Only interior percentiles select piecewise interpolation.
+    bounded = "min" in cols and "max" in cols
     if "value" in cols:
-        sample = float(cols["value"])
-    elif has_min and has_max and has_percentiles:
+        sample = cols["value"]
+    elif bounded and any(_percentile_number(key) is not None for key in cols):
         sample = float(self._piecewise_quantile_sample(cols, size=1)[0])
-    elif has_min and has_max and has_mean and not has_sd:
-        mean = float(_first_present(cols, ("mean", "average", "avg")))
-        low = float(_first_present(cols, ("min", "minimum", "p0")))
-        high = float(_first_present(cols, ("max", "maximum", "p100")))
-        sd = max((high - low) / 4.0, 1e-12)
-        sample = float(
-            self._trunc_normal(mean, sd, low=low, high=high, size=1)[0]
-        )
-    elif has_min and has_max and not has_mean and not has_sd and not has_percentiles:
-        low = float(_first_present(cols, ("min", "minimum", "p0")))
-        high = float(_first_present(cols, ("max", "maximum", "p100")))
-        sample = float(self.rng.uniform(low, high))
-    elif has_mean and has_sd:
-        mean = float(_first_present(cols, ("mean", "average", "avg")))
-        sd = float(_first_present(cols, ("sd", "std")))
-        low = (
-            float(_first_present(cols, ("min", "minimum", "p0")))
-            if has_min
-            else physical_low
-        )
-        high = (
-            float(_first_present(cols, ("max", "maximum", "p100")))
-            if has_max
-            else physical_high
-        )
-        sample = float(
-            self._trunc_normal(mean, sd, low=low, high=high, size=1)[0]
-        )
+    elif "mean" in cols and ("sd" in cols or bounded):
+        low = cols.get("min", domain.low if domain is not None else None)
+        high = cols.get("max", domain.high if domain is not None else None)
+        sd = cols["sd"] if "sd" in cols else (high - low) / 4.0
+        sample = float(self._trunc_normal(cols["mean"], sd, low=low, high=high, size=1)[0])
+    elif bounded and "sd" not in cols:
+        sample = float(self.rng.uniform(cols["min"], cols["max"]))
     else:
         raise ValueError("Insufficient distribution statistics to sample")
 

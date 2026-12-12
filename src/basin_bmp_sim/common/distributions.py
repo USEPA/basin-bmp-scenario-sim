@@ -31,6 +31,7 @@ DISTRIBUTION_STAT_ALIASES = {
     "p100": "max",
 }
 DISTRIBUTION_NAMED_STATS = ("value", "mean", "sd", "min", "max")
+_CANONICAL_STATS = frozenset(DISTRIBUTION_NAMED_STATS) | {f"p{q}" for q in range(1, 100)}
 
 
 def _percentile_number(name: Any) -> Optional[int]:
@@ -138,7 +139,12 @@ def statistic_columns(columns: Iterable[Any]) -> list[str]:
     return result
 
 
-def stats_from_row(row: Mapping[str, Any], exclude: Iterable[str] = ()) -> Dict[str, float]:
+def stats_from_row(
+    row: Mapping[str, Any],
+    exclude: Iterable[str] = (),
+    *,
+    expected_kind: Optional[str] = None,
+) -> Dict[str, float]:
     """Extract normalized, unit-aware numeric sampling statistics from a row.
 
     Statistic aliases are canonicalized and duplicate aliases are rejected.
@@ -151,6 +157,9 @@ def stats_from_row(row: Mapping[str, Any], exclude: Iterable[str] = ()) -> Dict[
         Input table row.
     exclude : Iterable[str]
         Column names to exclude from statistic extraction.
+    expected_kind : str or None, optional
+        Required physical unit category, overriding inference from the row
+        and identifiers when supplied.
 
     Returns
     -------
@@ -190,16 +199,34 @@ def stats_from_row(row: Mapping[str, Any], exclude: Iterable[str] = ()) -> Dict[
         out[canonical] = float(value)
         source_labels[canonical] = label
 
-    conversion_row: Mapping[str, Any] = row
-
-    expected_kind = None
     # PLET/RUSLE concentration sampling explicitly excludes both identifiers.
-    if {"pid", "pollutant"}.issubset(excluded) and "parameter" not in excluded:
+    if expected_kind is None and {"pid", "pollutant"}.issubset(excluded) and "parameter" not in excluded:
         expected_kind = "concentration"
+    return convert_row_statistics(row, out, expected_kind=expected_kind)
 
-    return convert_row_statistics(conversion_row, out, expected_kind=expected_kind)
 
+def _sampling_statistics(
+    stats: Mapping[str, Any], *, expected_kind: Optional[str] = None,
+) -> Mapping[str, float]:
+    """Reuse prepared numeric statistics and normalize raw sampler inputs.
 
+    Parameters
+    ----------
+    stats : mapping
+        Prepared numeric distribution or a mapping with aliases, missing
+        cells or unit metadata.
+    expected_kind : str or None, optional
+        Physical dimension for unit conversion on raw inputs.
+
+    Returns
+    -------
+    mapping of str to float
+        Canonical statistics for read-only use by the sampler.
+    """
+    if all(key in _CANONICAL_STATS and isinstance(value, (float, int)) and value == value
+           for key, value in stats.items()):
+        return stats
+    return stats_from_row(stats, expected_kind=expected_kind)
 
 
 def sample_group_key(row: Mapping[str, Any], *, pid: str, variable: str) -> Tuple[str, str]:
@@ -264,7 +291,7 @@ def sample_stats_bounded(
             If distribution statistics are insufficient, bounds do not overlap, or the sampled value violates a requested bound.
         
     """
-    cols = {str(k).lower(): float(v) for k, v in stats.items()}
+    cols = _sampling_statistics(stats)
     has_min = "min" in cols
     has_max = "max" in cols
     has_mean = "mean" in cols
@@ -289,7 +316,7 @@ def sample_stats_bounded(
             )[0]
         )
     elif has_min and has_max and has_mean:
-        sd = max((cols["max"] - cols["min"]) / 4.0, 1.0e-12)
+        sd = (cols["max"] - cols["min"]) / 4.0
         value = float(
             ctx._trunc_normal(
                 cols["mean"], sd, low=effective_low, high=effective_high, size=1

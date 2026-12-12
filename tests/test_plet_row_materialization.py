@@ -228,7 +228,7 @@ def test_numeric_sampler_rows_preserve_group_identity_and_subsequent_rng(monkeyp
     """
     key = "parameter" if parameter else "pollutant"
     table = pd.DataFrame({"pid": np.array([1, 2], dtype=np.int64), key: [7, 7],
-                          "min": [1., 10.], "max": [2., 20.],
+                          "min": [1., 1.], "max": [2., 2.],
                           "sample_group": np.array([9007199254740993]*2, dtype=np.int64)})
     actual_ctx, expected_ctx = SamplingContext(named), SamplingContext(named)
     if parameter:
@@ -266,8 +266,8 @@ def test_sampler_float_pid_queries_keep_their_distinct_existing_rules(parameter)
 
 
 @pytest.mark.parametrize("parameter", [False, True])
-def test_shared_draws_keep_malformed_unused_or_cached_rows_unparsed(monkeypatch, parameter):
-    """Row materialization leaves units and statistics behind the draw-cache gate.
+def test_shared_draws_validate_cached_rows_and_skip_unused_rows(monkeypatch, parameter):
+    """A cache hit cannot conceal a malformed effective row or force use of an inactive row.
 
     Parameters
     ----------
@@ -284,6 +284,14 @@ def test_shared_draws_keep_malformed_unused_or_cached_rows_unparsed(monkeypatch,
         {"pid": "2", key: later_key, "value": "invalid", "units": "unsupported", "sample_group": "shared"},
         {"pid": "UNUSED", key: "land_cover" if parameter else "TP", "value": "invalid", "units": "unsupported"},
     ])
+    with pytest.raises(ValueError, match="invalid"):
+        if parameter:
+            sampling._sample_parameter_table(SamplingContext(True), table, ["1", "2"], cache_prefix="plet")
+        else:
+            sampling._sample_concentrations(SamplingContext(True), table, ["1", "2"])
+    # Keep the malformed row outside the active domain. The two active
+    # definitions now agree and should use one draw just as before.
+    table.loc[1, ["value", "min", "max", "units"]] = [None, 10., 20., units]
     actual_ctx, expected_ctx = SamplingContext(True), SamplingContext(True)
     if parameter:
         actual = sampling._sample_parameter_table(actual_ctx, table, ["1", "2"], cache_prefix="plet")

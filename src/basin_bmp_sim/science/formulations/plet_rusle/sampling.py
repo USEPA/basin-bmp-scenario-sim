@@ -10,7 +10,9 @@ from basin_bmp_sim.science.formulations.plet_rusle.parameters import (
     PLET_CLASSIFICATION_PARAMETERS,
     PLET_DERIVED_PARAMETERS as _PLET_DERIVED_PARAMETERS,
 )
-from basin_bmp_sim.science.annual.parameters import sampling_kind_for_parameter
+from basin_bmp_sim.science.annual.parameters import parameter_unit_kind, sampling_kind_for_parameter
+from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
+from basin_bmp_sim.science.annual.shared_inputs import validate_parcel_groups
 from basin_bmp_sim.science.random_streams import scientific_stream
 
 from .parameters import (
@@ -75,6 +77,10 @@ def _sample_parameter_table(
     list[dict[str, Any]]
         Sampled parameter values for each parcel.
     """
+    # Raw table callers bypass the prepared snapshot's one-time check.
+    if not isinstance(getattr(ctx, "inputs", None), PreparedAnnualInputs):
+        parcel_ids = tuple(parcel_ids)
+        validate_parcel_groups(table, parcel_ids, cache_prefix, parameters=True)
     sampled: List[Dict[str, Any]] = []
     cache: Dict[Tuple[str, str, str], Any] = {}
     row_index = None
@@ -102,7 +108,8 @@ def _sample_parameter_table(
                         cache[cache_key] = normalize_plet_hsg(raw_value)
                 else:
                     stats = stats_from_row(
-                        row, {"pid", "parameter", "sample_group", "units"}
+                        row, {"pid", "parameter", "sample_group", "units"},
+                        expected_kind=parameter_unit_kind(parameter),
                     )
                     if not stats:
                         raise ValueError(
@@ -138,6 +145,9 @@ def _sample_concentrations(ctx: Any, table: Optional[pd.DataFrame], parcel_ids: 
     list[dict[str, float]]
         Sampled concentrations for each parcel.
     """
+    if not isinstance(getattr(ctx, "inputs", None), PreparedAnnualInputs):
+        parcel_ids = tuple(parcel_ids)
+        validate_parcel_groups(table, parcel_ids, process, parameters=False)
     sampled: List[Dict[str, float]] = []
     cache: Dict[Tuple[str, str], float] = {}
     if table is None:

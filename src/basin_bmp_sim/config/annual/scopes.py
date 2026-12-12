@@ -9,7 +9,10 @@ import geopandas as gpd
 import pandas as pd
 
 from basin_bmp_sim.common.distributions import statistic_columns
-from basin_bmp_sim.config.annual.geopackage_schema import INPUT_VARIABLE_SPECS, KNOWN_INPUT_TABLES
+from basin_bmp_sim.config.annual.delivery import _normalize_delivery_fractions
+from basin_bmp_sim.config.annual.geopackage_schema import (
+    GPKG_DELIVERY_RATIO_TABLES, INPUT_VARIABLE_SPECS, KNOWN_INPUT_TABLES,
+)
 from basin_bmp_sim.common.parameter_bounds import (
     FRACTION_DOMAIN,
     NONNEGATIVE_DOMAIN,
@@ -390,8 +393,10 @@ def load_scoped_input_tables(
                 other = [c for c in statistic_columns(table.columns) if c != "value"]
                 if "value" not in table or (other and table[other].notna().any(axis=1).any()):
                     raise ValueError(f"{name} is deterministic and only allows fixed value")
-                physical = NONNEGATIVE_DOMAIN if spec.name == "selection_weight" else FRACTION_DOMAIN
-                validate_numeric_columns_in_domain(table, ["value"], physical, name)
+                if spec.name in GPKG_DELIVERY_RATIO_TABLES:
+                    _normalize_delivery_fractions(table, name)
+                else:
+                    validate_numeric_columns_in_domain(table, ["value"], NONNEGATIVE_DOMAIN, name)
             else:
                 checked = table.assign(parameter=spec.name)
                 label = (

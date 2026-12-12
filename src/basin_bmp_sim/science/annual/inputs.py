@@ -10,8 +10,12 @@ from typing import Any, Mapping
 import pandas as pd
 
 from basin_bmp_sim.common.columns import COL_POLLUTANT, COL_PATHWAY
+from basin_bmp_sim.common.distributions import stats_from_row
+from basin_bmp_sim.common.table_normalization import is_nonblank
 from basin_bmp_sim.common.logging import log_scope
-from basin_bmp_sim.config.keys import LOAD_MODE_PLET_RUSLE
+from basin_bmp_sim.science.afo.excretion import validate_excretion_groups
+from basin_bmp_sim.science.annual.shared_inputs import validate_load_groups, validate_plet_groups
+from basin_bmp_sim.config.keys import LOAD_MODE_PLET_RUSLE, LOAD_MODE_STATISTICAL
 from basin_bmp_sim.domain.annual_input_keys import (
     DATA_BMP_EFFICIENCY, DATA_CPS, DATA_DELIVERY_RATIOS,
     DATA_GROUNDWATER_CONCENTRATIONS, DATA_LOAD_GENERATION, DATA_OUTLET_LOC,
@@ -75,7 +79,7 @@ def _delivery_coefficients(table):
 
 
 def _statistics(row, identifiers):
-    """Extract non-null distribution statistics while excluding identifier fields.
+    """Prepare a canonical load-rate or efficiency distribution in internal units.
 
     Parameters
     ----------
@@ -89,11 +93,14 @@ def _statistics(row, identifiers):
     Returns
     -------
     dict
-        Distribution fields from the row, with null and identifier entries
-        removed.
+        Numeric statistics in kg/ha/yr or fractional efficiency, with the
+        optional shared-draw label. Converted rows have no unit metadata.
     """
-    return {key: value for key, value in row.items()
-            if key not in identifiers and not pd.isna(value)}
+    kind = "load_rate" if "pid" in identifiers else "fraction"
+    stats = stats_from_row(row, identifiers, expected_kind=kind)
+    if is_nonblank(row.get("sample_group")):
+        stats["sample_group"] = str(row["sample_group"]).strip()
+    return stats
 
 
 def _efficiency_statistics(table, bmp_cps, pollutant_to_index):
@@ -205,6 +212,14 @@ class PreparedAnnualInputs:
     afo_inputs: Mapping[str, Any] | None = None
     feedlot_bmp_cps: frozenset[int] = frozenset()
     plet_urban_categories: Mapping[str, tuple[dict[str, Any], ...]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Validate group definitions once, including programmatic model inputs."""
+        validate_excretion_groups(self.afo_inputs)
+        if self.load_generation_mode == LOAD_MODE_PLET_RUSLE:
+            validate_plet_groups(self)
+        elif self.load_generation_mode == LOAD_MODE_STATISTICAL:
+            validate_load_groups(self)
 
     @cached_property
     def landscape_sha256(self) -> str:

@@ -21,7 +21,8 @@ from basin_bmp_sim.config.annual.tables import (
     _load_fixed_numeric_variable_table, _normalize_pollutant_column, _read_gpkg_input_table,
 )
 from basin_bmp_sim.config.keys import CFG_DELIVERY_RATIOS, CFG_OUTLETS, ci_get
-from basin_bmp_sim.common.table_normalization import require_columns, validate_unique_rows
+from basin_bmp_sim.common.table_normalization import is_nonblank, require_columns, validate_unique_rows
+from basin_bmp_sim.common.units import convert_statistics
 
 
 def load_outlet_statistics(
@@ -96,6 +97,44 @@ def _outlet_statistic_column(
     return df[list(required_cols)].reset_index(drop=True)
 
 
+def _normalize_delivery_fractions(table: pd.DataFrame, label: str) -> None:
+    """Convert fixed delivery ratios in place and validate their physical range.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Working copy of a delivery table. Blank units denote fractions.
+    label : str
+        Table name used in diagnostics.
+
+    Notes
+    -----
+    Scoped inputs are checked before precedence is applied. Mark converted
+    values as fractions so the same check on resolved rows is idempotent.
+    """
+    unit_columns = [key for key in ("units", "unit") if key in table]
+    if unit_columns:
+        factors = pd.Series(index=table.index, dtype=float)
+        for column in unit_columns:
+            # A single unit often covers thousands of parcel/outlet pairs.
+            for unit in table[column].dropna().unique():
+                if not is_nonblank(unit):
+                    continue
+                mask = table[column].eq(unit)
+                try:
+                    converted, _ = convert_statistics({"value": 1.}, unit, expected_kind="fraction")
+                except ValueError as exc:
+                    raise ValueError(f"{label} row {table.index[mask][0]}: {exc}") from exc
+                factor = converted["value"]
+                conflict = mask & factors.notna() & factors.ne(factor)
+                if conflict.any():
+                    raise ValueError(f"{label} row {table.index[conflict][0]} has conflicting unit and units")
+                factors.loc[mask] = factor
+        table["value"] = pd.to_numeric(table["value"], errors="raise") * factors.fillna(1.)
+        table[unit_columns] = "fraction"
+    validate_numeric_columns_in_domain(table, ["value"], FRACTION_DOMAIN, label)
+
+
 def _load_delivery_ratios(
     cfg: Dict[str, Any], logger: Any,
     *, input_tables: Optional[Mapping[str, pd.DataFrame]] = None,
@@ -140,7 +179,7 @@ def _load_delivery_ratios(
     for column, table_name in GPKG_DELIVERY_RATIO_TABLES.items():
         table = _load_fixed_numeric_variable_table(
             cfg, table_name, [COL_PID, COL_OID], logger,
-            required=False, domain=FRACTION_DOMAIN,
+            required=False,
             input_tables=input_tables,
         )
         if table is None or table.empty:
@@ -148,6 +187,7 @@ def _load_delivery_ratios(
             continue
         any_supplied = True
         table = table.copy()
+        _normalize_delivery_fractions(table, table_name)
         default_mask = table[COL_PID].isna() & table[COL_OID].isna()
         defaults = table[default_mask]
         if len(defaults) > 1:

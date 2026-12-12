@@ -10,7 +10,7 @@ from basin_bmp_sim.science.annual.state import AnnualResponseState
 from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.random_streams import scientific_stream
 
-from .excretion import animal_production
+from .excretion import ExcretionCache, animal_production
 from .feedlot import (
     STAT_FEEDLOT_RAIN_CORRECTION,
     STAT_FEEDLOT_RAIN_DAYS,
@@ -160,7 +160,7 @@ def initialize_mass_balance(
     operation_state: dict[str, dict[str, Any]] = {}
     sources_by_parcel: dict[int, list[dict[str, Any]]] = {}
     management = {str(rec["afo_id"]): rec for rec in inputs["management"]}
-    excretion_cache: dict[tuple[str, str], float] = {}
+    excretion_cache: ExcretionCache = {}
     for op in sorted(ops, key=lambda row: str(row["afo_id"])):
         op_id = str(op["afo_id"])
         mgt = management[op_id]

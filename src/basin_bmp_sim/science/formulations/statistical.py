@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Any, Dict, Tuple
 import numpy as np
 from basin_bmp_sim.science.annual.state import AnnualResponseState
+from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
+from basin_bmp_sim.science.annual.shared_inputs import validate_load_groups
 from basin_bmp_sim.science.afo.mass_balance import initialize_mass_balance
 from basin_bmp_sim.common.distributions import sample_group_key
 from basin_bmp_sim.science.random_streams import scientific_stream
@@ -40,6 +42,9 @@ def initialize_statistical_baseline(ctx, n_pol, logger, *, response_state: Annua
         Baseline manure production/allocation/export records in kg/yr; empty
         when mass-based manure loading is not enabled.
     """
+    # Standalone equation callers can bypass annual input preparation.
+    if not isinstance(ctx.inputs, PreparedAnnualInputs):
+        validate_load_groups(ctx.inputs)
     load_state = None
     afo_assignments = []
     manure_mass_ledger = []

@@ -142,7 +142,9 @@ C_parcel = C_background + (manure_months / 12) * delta_C_manure
                          * eligible_area_ha / parcel_area_ha
 ```
 
-Both concentrations and `delta_C_manure` use mg/L. The nonnegative increment
+Both concentrations and `delta_C_manure` use mg/L. Unlabeled increments
+are in mg/L. Compatible units such as µg/L are converted to mg/L. Mass per
+area per year (kg/ha/yr) is invalid here. The nonnegative increment
 is sampled independently of background concentration and shared by receivers
 with the same land-cover/pollutant combination within a realization. Zero is
 valid. The annual exposure factor assumes that a proportional share of
@@ -241,6 +243,10 @@ introducing shared variation in nutrient totals when mass is uncertain.
 Reference draws are shared within an operation/species combination during a
 realization and independent across combinations. A reference `sample_group`
 can share the same parameter draw across grouped rows or operations.
+Active reference rows sharing that draw must have identical statistics
+after unit conversion. Different species masses in one group cause an
+input error. Reference parameters replaced by cohort overrides do not
+participate in that check.
 Complete animal-row values or distributions override individual reference
 parameters without merging statistics and are drawn separately per animal
 row. Each operation's nutrient totals are computed once, then allocated.

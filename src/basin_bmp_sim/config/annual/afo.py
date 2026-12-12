@@ -12,6 +12,7 @@ import pandas as pd
 
 from basin_bmp_sim.common.distributions import stats_from_row
 from basin_bmp_sim.common.io import read_csv_table
+from basin_bmp_sim.common.units import convert_statistics
 from basin_bmp_sim.common.table_normalization import (
     is_nonblank,
     normalize_columns,
@@ -22,6 +23,7 @@ from basin_bmp_sim.config.annual.tables import _normalize_integer_identifier_val
 from basin_bmp_sim.config.annual.scopes import normalize_huc_id
 from basin_bmp_sim.common.statistics_validation import validate_named_parameter_stats
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
+from basin_bmp_sim.science.afo.excretion import validate_excretion_groups
 from basin_bmp_sim.science.afo.parameters import (
     AFO_FEEDLOT_MAX_CONCENTRATIONS as _FEEDLOT_MAX_CONC,
     _EXCRETION_PARAMETERS, _animal_species, _finite,
@@ -592,7 +594,17 @@ def load_afo_inputs(path: str | Path, parcels: pd.DataFrame, pollutants: Sequenc
                 f"land_cover/pollutant combinations: {missing_pairs}"
             )
         for index, row in increments.iterrows():
-            stats = stats_from_row(row, {"land_cover", "pollutant", "sample_group", "units"})
+            try:
+                if is_nonblank(row.get("unit")) and is_nonblank(row.get("units")):
+                    # Compare scales even for zero increments, where converting
+                    # the observed value would conceal conflicting labels.
+                    scales = [convert_statistics({"value": 1.}, row[key], expected_kind="concentration")
+                              for key in ("unit", "units")]
+                    if scales[0] != scales[1]:
+                        raise ValueError("Conflicting unit and units for manure concentration")
+                stats = stats_from_row(row, {"land_cover", "pollutant"}, expected_kind="concentration")
+            except ValueError as exc:
+                raise ValueError(f"afo_manure_concentration_increments row {index}: {exc}") from exc
             if not stats:
                 raise ValueError("Each manure concentration increment needs a value or distribution")
             validate_stats_rows(
@@ -665,6 +677,7 @@ def load_afo_inputs(path: str | Path, parcels: pd.DataFrame, pollutants: Sequenc
                         f"afo_animals[{row['afo_id']}/{species}] requires {parameter}; "
                         "supply an animal-row override or a species row in the excretion CSV"
                     )
+        validate_excretion_groups({"animals": prepared_animals, "excretion_factors": excretion_factors})
     eligible_by_pid = {}
     hydrology_by_pid = {}
     if method == "mass_based" and mode == "statistical":

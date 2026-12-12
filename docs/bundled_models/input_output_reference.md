@@ -178,7 +178,9 @@ parameters. Supported columns include `value, mean, sd, min, p05, p10, p25,
 p50, p75, p90, p95, max`, with table-specific identifiers and metadata such as
 `sample_group`, `units` and `notes`. Other `pXX` levels are supported. Aliases
 include `average`/`avg` for `mean`, `std` for `sd`, `minimum`/`p0` for `min`
-and `maximum`/`p100` for `max`.
+and `maximum`/`p100` for `max`. Only interior percentiles select the
+piecewise sampler. For example, `p0, mean, sd, p100` defines the same
+bounded normal as `min, mean, sd, max`.
 
 | Numeric form | Required statistics | Sampling |
 |---|---|---|
@@ -198,8 +200,13 @@ coexist with populated `count_value` or other `count_*` statistics.
 Without `sample_group`, a NULL-pid default is drawn independently for each
 parcel. An inherited HUC/domain row automatically shares a draw among parcels
 using that row, separately for each variable and natural key. Explicit
-`sample_group` can share draws across rows of the same variable. Draws are
-resampled each scenario and grouping agrees between serial and parallel runs.
+`sample_group` requests one shared value for the same variable. After
+parcel overrides, all rows that use that draw must specify the same statistics
+in compatible units. For example, 3 mg/L and 3000 µg/L agree. Different
+TN rates for the same pathway and group raise an error identifying both
+sources. Give different distributions separate groups. A shared label across
+pollutants or pathways does not couple those variables. Groups are resampled
+each scenario and grouping agrees between serial and parallel runs.
 Classification and delivery-weight tables accept fixed values only.
 
 `common.statistics_validation` validates distribution shape and
@@ -210,7 +217,10 @@ stochastic values across realizations.
 The supplied means, endpoints and percentile values must respect the variable's
 physical domain. Standard deviation is validated as a nonnegative spread.
 Normal sampling is truncated at the domain boundary instead of accepting
-out-of-domain scientific inputs.
+out-of-domain scientific inputs. A zero standard deviation gives the specified
+mean when it lies within bounds. Narrow positive-width intervals with positive
+spread are sampled from the bounded density. If the sampler cannot represent
+the interval or obtain a draw, it raises an error without substituting the mean.
 
 | Quantity | Physical domain |
 |---|---|
@@ -306,6 +316,10 @@ for equations and diagnostic fields.
 
 `input_sdr_f_to_s`, `input_sdr_s_to_o`, `input_ndr_f_to_s` and
 `input_ndr_s_to_o` are fixed fractions in [0, 1], keyed by `pid, oid`.
+A missing or blank unit means fraction. A percentage in `unit` or `units`
+is converted once before the range check. For 100 kg and a second coefficient
+of 1, `value=0.5` with `units=%` delivers 0.5 kg. The same value with no
+unit delivers 50 kg. Incompatible dimensions are rejected.
 An exact row overrides a default with both keys NULL. A parcel-scope row with
 only one NULL key is invalid. An absent table uses neutral value 1.0.
 TSS uses the product of the two SDR coefficients and other pollutants use
@@ -316,7 +330,9 @@ both NDR coefficients.
 `bmp_efficiency` defines response values/distributions by `cps`, `pollutant`
 and, when applicable, `pathway`. Every statistical pathway needs coverage for
 every configured CPS/pollutant combination. PLET requires surface coverage
-and fills missing or unusable correctly labeled subsurface rows with zero.
+and fills a missing or blank subsurface specification with a fixed zero,
+independent of the surface distribution. Supplied subsurface statistics
+use the same aliases and validation rules as surface statistics.
 
 Physical cost inputs use the same distribution notation but belong to the
 strategy's `cost_table`, not the scientific formulation. A CPS may have several

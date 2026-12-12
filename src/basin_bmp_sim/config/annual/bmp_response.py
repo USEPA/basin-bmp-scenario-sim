@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Sequence, Tuple
 import pandas as pd
 
 from basin_bmp_sim.common.columns import COL_CPS, COL_PATHWAY, COL_POLLUTANT, COL_UNIT
+from basin_bmp_sim.common.distributions import statistic_columns
 from basin_bmp_sim.common.table_normalization import concat_input_rows, validate_unique_rows
 from basin_bmp_sim.config.keys import CFG_BMP_EFFICIENCY, ci_get
 from basin_bmp_sim.config.annual.tables import (
@@ -16,32 +17,6 @@ from basin_bmp_sim.config.annual.tables import (
 from basin_bmp_sim.domain.practices import normalize_cps_column
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import PLET_PATHWAY_VALUES
-
-
-def _plet_numeric_spec_columns(df: pd.DataFrame) -> List[str]:
-    """Return standardized numeric-specification columns present in a BMP-efficiency table.
-
-    Parameters
-    ----------
-    df : pandas.DataFrame
-        BMP-efficiency input table.
-
-    Returns
-    -------
-    list[str]
-        Numeric-specification columns present in the table.
-    """
-    candidates = [
-        "value",
-        "mean",
-        "sd",
-        "min",
-        "p05",
-        "p50",
-        "p95",
-        "max",
-    ]
-    return [col for col in candidates if col in df.columns]
 
 
 def _complete_plet_bmp_efficiency_coverage(
@@ -70,7 +45,7 @@ def _complete_plet_bmp_efficiency_coverage(
     ValueError
         If PLET/RUSLE surface-efficiency coverage is missing for a configured CPS/pollutant combination.
     """
-    completed = df.copy()
+    completed = df.reset_index(drop=True).copy()
     completed[COL_CPS] = completed[COL_CPS].astype(int)
 
     if COL_PATHWAY not in completed.columns:
@@ -97,8 +72,8 @@ def _complete_plet_bmp_efficiency_coverage(
         completed, [COL_CPS, COL_POLLUTANT, COL_PATHWAY], CFG_BMP_EFFICIENCY
     )
 
-    numeric_cols = _plet_numeric_spec_columns(completed)
-    added_rows: List[pd.Series] = []
+    numeric_cols = statistic_columns(completed.columns)
+    added_rows: List[Dict[str, Any]] = []
     missing_surface: List[Tuple[int, str]] = []
 
     for cps_code in [int(x) for x in cps]:
@@ -110,33 +85,21 @@ def _complete_plet_bmp_efficiency_coverage(
                 continue
 
             sub = completed[pair & (completed[COL_PATHWAY] == "subsurface")]
-            sub_has_stats = False
-            if not sub.empty:
-                row = sub.iloc[0]
-                sub_has_stats = any(not pd.isna(row.get(c)) for c in numeric_cols)
-
-            if not sub_has_stats:
-                template = surf.iloc[0].copy()
-                template[COL_PATHWAY] = "subsurface"
-                for c in numeric_cols:
-                    template[c] = pd.NA
-                if "value" in numeric_cols:
-                    template["value"] = 0.0
-                if COL_UNIT in template.index:
-                    template[COL_UNIT] = "fraction"
-                if "notes" in template.index:
-                    prior = template["notes"]
-                    auto_note = (
-                        "Auto-added in plet_rusle: missing subsurface efficiency defaults to 0"
-                    )
-                    template["notes"] = (
-                        auto_note
-                        if pd.isna(prior) or str(prior).strip() == ""
-                        else f"{prior}; {auto_note}"
-                    )
+            if sub.empty or not sub[numeric_cols].notna().any(axis=None):
+                # A missing pathway has its own fixed value, independent of
+                # the surface distribution, sampling group and source units.
+                default = {
+                    COL_CPS: cps_code, COL_POLLUTANT: pollutant,
+                    COL_PATHWAY: "subsurface", "value": 0.0,
+                }
+                for column in (COL_UNIT, "units"):
+                    if column in completed.columns:
+                        default[column] = "fraction"
+                if "notes" in completed.columns:
+                    default["notes"] = "Missing subsurface efficiency defaults to zero"
                 if not sub.empty:
                     completed = completed.drop(index=sub.index)
-                added_rows.append(template)
+                added_rows.append(default)
                 logger.warning(
                     "plet_rusle: no correctly labeled subsurface BMP efficiency was "
                     f"defined for cps={cps_code}, pollutant={pollutant}; assuming efficiency=0"
@@ -150,7 +113,7 @@ def _complete_plet_bmp_efficiency_coverage(
         )
 
     if added_rows:
-        completed = concat_input_rows([completed, pd.DataFrame(added_rows, columns=completed.columns)])
+        completed = concat_input_rows([completed, pd.DataFrame(added_rows)])
 
     validate_stats_rows(completed, CFG_BMP_EFFICIENCY)
 
