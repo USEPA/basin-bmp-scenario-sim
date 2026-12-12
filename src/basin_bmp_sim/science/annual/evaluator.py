@@ -118,7 +118,7 @@ def _physical_placement(ctx, record, afo_hosts):
     return PlacementChoice(idx, pid, cps), BMPDesign(family, tuple(meta.items()), treated, quantity)
 
 
-def _outlet_loads(ctx, rates):
+def _outlet_loads(ctx, rates, *, response_state=None):
     """Compute modeled delivered annual mass (kg/yr), not observed outlet means.
 
     Parameters
@@ -131,6 +131,9 @@ def _outlet_loads(ctx, rates):
     rates : numpy.ndarray
         Read-only areal load matrix shaped ``(n_parcels, n_pollutants)``, in
         kg/ha/yr. Rows follow the complete hydrologic domain.
+    response_state : AnnualResponseState, optional
+        For a scenario or trajectory, apply source contributions specific
+        to gauges above wetlands. Baselines use unsplit parcel rates.
 
     Returns
     -------
@@ -138,9 +141,11 @@ def _outlet_loads(ctx, rates):
         Delivered load in kg/yr for each pollutant and outlet.
     """
     delivered = defaultdict(lambda: defaultdict(float))
+    link_masses = (response_state.upstream.masses(ctx.inputs, response_state.afo)
+                   if response_state is not None else None)
     _accumulate_delivered_bmp_reductions(ctx, [
         (i, rates[i] * float(ctx.inputs.parcel_area_ha[i])) for i in range(len(ctx.inputs.parcel_ids))
-    ], delivered)
+    ], delivered, link_masses=link_masses)
     return delivered
 
 
@@ -229,11 +234,11 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
         if diagnostics:
             bmp_records.append(dict(bmp_record, placement_id=record['placement_id'],
                                     cost_usd=record['cost_usd']))
-            current = _outlet_loads(ctx, model.load_rates)
+            current = _outlet_loads(ctx, model.load_rates, response_state=model.response_state)
             sequence.append({'placement_id': record['placement_id'], 'scenario': {
                 f'{p}_export': {str(oid): current[p][oid] for oid in ctx.inputs.outlet_oids}
                 for p in ctx.inputs.pollutants}})
-    scenario = _outlet_loads(ctx, model.load_rates)
+    scenario = _outlet_loads(ctx, model.load_rates, response_state=model.response_state)
     values = {f'{pol}_export': {str(oid): {'baseline': baseline[pol][oid],
                                          'scenario': scenario[pol][oid]}
                               for oid in ctx.inputs.outlet_oids} for pol in ctx.inputs.pollutants}

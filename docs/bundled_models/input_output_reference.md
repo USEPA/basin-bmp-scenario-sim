@@ -87,7 +87,11 @@ For each connection `p → q`, outlet memberships must satisfy
 `outlets(q) ⊆ outlets(p)`. Include every modeled downstream monitoring outlet,
 including nested gauges. The loader checks consistency after domain clipping
 and reports offending PIDs/outlets. Terminals have no downstream membership
-constraint.
+constraint. For a gauge between `p` and `q`, list the gauge for `p` and
+omit it for `q`. This distinction prevents a wetland on `q` from changing
+the load measured upstream. An outlet listed for the wetland host receives
+the treated contribution. See [wetland delivery](bmp_simulation.md#bmp-removal-and-outlet-delivered-reductions)
+for a numerical example.
 
 Optional `model_input_schema(schema_version)` metadata identifies this layout
 as version `3`. Unknown `input_*` tables fail validation. Structural tables

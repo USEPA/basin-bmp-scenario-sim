@@ -59,23 +59,56 @@ exactly which parcels and fractions the evaluator must treat.
 
 ### BMP removal and outlet-delivered reductions
 
-The per-BMP `removed_mass_{pollutant}_kg` sums signed changes across all affected
-parcels before delivery. For a wetland this includes its host and selected
-upstream parcels. Outlet trajectories instead account for each affected
-parcel's own delivery factors and mapped outlets.
+The wetland host determines **where** treatment can affect a measured
+load. Each contributing parcel determines **how much** of its load reaches
+that gauge. Both annual formulations use the same rules.
 
-For parcel `p`, pollutant `k` and the annual timestep `Δt = 1 year`,
+- For a treated source `p` and wetland host `h`, apply the wetland only
+  at outlets shared by `p` and `h`. A gauge listed for the source alone
+  keeps the source's load before that wetland.
+- A local field practice affects all mapped outlets of its host. At each
+  outlet it acts on the remaining mass in each pathway, even when a
+  downstream wetland has already removed the entire load there.
+- Wetlands in series each act on remaining mass at and below their own
+  locations. Their effects can differ at an intermediate gauge. The
+  treatment fractions, efficiencies and failure outcomes come from the
+  same realization at every gauge.
+- Direct feedlot discharge remains separate from field treatment. Changes in
+  manure collection affect the receiving field's eligible load at each gauge.
+  A downstream wetland can fully intercept the increment while an upstream
+  gauge still measures it.
+
+For example, two one-hectare parcels each generate 12.50 kg TN/year and
+delivery is 100%. An upper gauge receives only the upstream parcel. A
+wetland on the downstream parcel removes 30% of both parcels' total TN.
+The lower gauge receives both parcels after treatment.
+
+| Gauge | Baseline (kg TN/year) | Signed change (kg TN/year) | Scenario (kg TN/year) |
+|---|---:|---:|---:|
+| Above the wetland | 12.50 | 0.00 | 12.50 |
+| At or below the wetland | 25.00 | −7.50 | 17.50 |
+
+The evaluator retains separate pathway rates only for source–outlet pairs
+that bypass a downstream wetland. For parcel `p`, outlet `o` and pollutant
+`k`, let `L[p,o,k]` be the source load rate after the treatments applicable
+at that gauge. For the annual timestep `Δt = 1 year`,
 
 ```text
-ΔM[p,k] = (load_rate_before[p,k] - load_rate_after[p,k]) × area_ha[p] × Δt
-ΔM_delivered[o,k] = Σ[p with (p,o) in parcel_outlets] ΔM[p,k] × D[p,o,k]
+ΔM[p,o,k] = (L_before[p,o,k] - L_after[p,o,k]) × area_ha[p] × Δt
+ΔM_delivered[o,k] = Σ[p with (p,o) in parcel_outlets] ΔM[p,o,k] × D[p,o,k]
 ```
 
-`D` is `sdr_f_to_s × sdr_s_to_o` for TSS and `ndr_f_to_s × ndr_s_to_o`
-for other pollutants. Per-parcel changes must sum to the recorded BMP removal.
-Computing changes from the current state at every placement avoids double
-counting during serial stacking. Both removal and delivered change can be
-negative when a practice increases loading.
+`D` is the source parcel's `sdr_f_to_s × sdr_s_to_o` for TSS and
+`ndr_f_to_s × ndr_s_to_o` for other pollutants. Positive delivered removal
+appears as a negative signed change in placement impacts. Baseline plus the
+sum of signed changes reproduces each outlet's final load. The same
+source–outlet rates supply the scenario and each point in the trajectory.
+
+Parcel diagnostics and `removed_mass_{pollutant}_kg` describe mass before
+delivery with all applicable treatments along the complete flow path.
+Each source counts once in that accounting. Use the outlet results and
+trajectory for intermediate gauges. Summing parcel diagnostics at an
+upstream gauge would incorrectly include downstream treatment.
 
 The cumulative outlet reduction is the negative of the scenario-minus-baseline
 change. Curve reporting may divide it by a positive modeled baseline, supplied

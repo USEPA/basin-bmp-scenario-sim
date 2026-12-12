@@ -122,6 +122,7 @@ def _apply_pathway_reduction(
     *,
     response_state: AnnualResponseState,
     targets_feedlot: bool = False,
+    receiving_outlets: set[str] | None = None,
 ) -> float:
     """Apply pathway-specific BMP reduction to in-memory pathway load_rates.
 
@@ -150,6 +151,9 @@ def _apply_pathway_reduction(
     targets_feedlot : bool
         Whether treatment applies to the direct feedlot source rather than the
         parcel background source.
+    receiving_outlets : set of str, optional
+        Outlets at or below a wetland host. A local practice reaches all
+        of the source parcel's outlets.
 
     Returns
     -------
@@ -178,7 +182,14 @@ def _apply_pathway_reduction(
             raise RuntimeError("Treatment fraction must remain in [0, 1]")
         if eff > 1.0:
             raise RuntimeError("BMP efficiency must not exceed 1 after input validation")
-        new_value = current_load_rate * (1.0 - treatment_fraction * eff)
+        multiplier = 1.0 - treatment_fraction * eff
+        new_value = current_load_rate * multiplier
+        if not targets_feedlot:
+            # The same realized treatment acts on the remaining eligible
+            # mass at each gauge reached by this intervention.
+            for oid, load in response_state.upstream.links.get(parcel_idx, {}).items():
+                if receiving_outlets is None or oid in receiving_outlets:
+                    load.remaining[pol_idx, path_idx] *= multiplier
         removed_load_rate += current_load_rate - new_value
 
         if direct_component is None:
@@ -187,7 +198,6 @@ def _apply_pathway_reduction(
             direct_component[index] = new_value
             pathway_load_rates[index] = (total_load_rate - current_load_rate) + new_value
         else:
-            multiplier = 1.0 - treatment_fraction * eff
             manure = response_state.afo.manure_pathway_rates
             if manure is not None:
                 manure[index] *= multiplier

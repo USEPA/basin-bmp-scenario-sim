@@ -73,6 +73,8 @@ def _simulate_wetland(
         if design.family != "wetland":
             raise ValueError(f"Expected wetland design, got {design.family!r}")
         bmp_rec.update(design.record_fields())
+        receiving = (set(self.inputs.parcel_out_oids[parcel_idx])
+                     if response_state.upstream.links else None)
         for p_idx, treated_area_fraction in design.treated:
             parcel_area_ha = float(self.inputs.parcel_area_ha[p_idx])
             self.logger.verbose(
@@ -96,6 +98,7 @@ def _simulate_wetland(
                 _apply_pathway_reduction(
                     self, p_idx, pol_idx, treated_area_fraction, efficiency_by_pathway,
                     response_state=response_state, targets_feedlot=targets_feedlot,
+                    receiving_outlets=receiving,
                 )
 
                 bmp_mass_rate_outputs[OUTPUT_TREATED][pol_idx] += treated_baseline_mass_rate_kg_per_yr

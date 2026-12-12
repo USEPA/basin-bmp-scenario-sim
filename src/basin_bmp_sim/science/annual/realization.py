@@ -142,6 +142,18 @@ class AnnualModelRealization:
         if targets_feedlot and cps in (412, 656, 657):
             raise ValueError("Wetland/buffer CPS cannot be classified as feedlot-only")
 
+        # Only a downstream wetland can split a source's outlet loads.
+        # Recovery can change remote receivers even if the fully treated
+        # source is zero, so include every split link for a feedlot BMP.
+        upstream = self.response_state.upstream
+        design = placement_plan.design
+        if design.family == "wetland":
+            upstream.preserve(ctx.inputs, self.response_state, parcel_idx, design.treated)
+        prior = {}
+        if upstream.links:
+            affected = None if targets_feedlot else [idx for idx, _ in design.treated]
+            prior = upstream.masses(ctx.inputs, self.response_state.afo, affected)
+
         # Scientific BMP-response dispatch is resolved from the reviewed
         # formulation; CPS selection and sampled design remain generator-owned.
         response_method = self.method_plan.bmp_response(cps)
@@ -222,5 +234,16 @@ class AnnualModelRealization:
             removed_mass_kg,
             extra_parcel_indices=induced_receiver_indices,
         )
-        _accumulate_delivered_bmp_reductions(ctx, changes, self.delivered_reductions)
+        link_changes = {}
+        if prior:
+            current = upstream.masses(ctx.inputs, self.response_state.afo, {idx for idx, _ in prior})
+            link_changes = {key: mass - current[key] for key, mass in prior.items()}
+            # A fully intercepted manure increment can still reach a gauge
+            # above the wetland without changing the terminal parcel mass.
+            changed = {idx for (idx, _), delta in link_changes.items() if np.any(delta)}
+            for idx in sorted(changed - set(accounting_indices)):
+                changes.append((idx, np.zeros(n_pol)))
+        _accumulate_delivered_bmp_reductions(
+            ctx, changes, self.delivered_reductions, link_masses=link_changes,
+        )
         return bmp_rec

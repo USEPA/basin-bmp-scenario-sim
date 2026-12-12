@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from basin_bmp_sim.science.routing.nested_outlets import NestedOutletLoads
+
 
 @dataclass
 class AFOResponseState:
@@ -28,3 +30,4 @@ class AnnualResponseState:
 
     pathway_load_rates: np.ndarray | None = None
     afo: AFOResponseState = field(default_factory=AFOResponseState)
+    upstream: NestedOutletLoads = field(default_factory=NestedOutletLoads)

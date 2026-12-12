@@ -173,10 +173,11 @@ direct surface-loading contribution.
 
 Both formulations update current pathway rates serially using
 `L_new = L_old × (1 - treated_fraction × efficiency)`. Signed efficiencies
-allow load increases. Outlet reductions sum the actual changes on each affected
-parcel using that parcel's delivery coefficients and outlet memberships.
-A wetland can treat several upstream parcels with different delivery factors,
-so total BMP removal and delivered outlet reduction can differ.
+allow load increases. A wetland affects a monitoring location only if the
+wetland host drains to that location. Each contributing parcel retains its
+own delivery coefficients. Gauges upstream of the wetland still respond to
+local field practices on the contributing parcels. The evaluator uses these
+same rules for final outlet loads, signed changes and placement trajectories.
 
 This is a parcel-associated delivery approximation. The connectivity graph
 selects contributing parcels, while user-supplied delivery factors account for
