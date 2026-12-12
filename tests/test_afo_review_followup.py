@@ -37,8 +37,10 @@ def test_statistical_feedlot_uses_plet_cn_with_annual_precip(tmp_path):
          "runoff_day_fraction": STAT_FEEDLOT_RUNOFF_DAY_FRACTION},
         ["TN", "TP"],
     )
+    direct = response.afo.operations["A1"]["direct"]["TN"]
+    assert direct.demand_kg == pytest.approx(expected["TN"])
     assert response.afo.feedlot_pathway_rates[0, 0, 0] == pytest.approx(
-        expected["TN"] / inputs["area_ha"]["1"])
+        min(expected["TN"], direct.supply_kg) / inputs["area_ha"]["1"])
     # With zero initial abstraction, CN-based runoff cannot exceed annual P.
     for paved, cn in ((0, 91), (30, 92), (50, 93), (100, 94)):
         forcing = {"annual_precip_in": 1000 / 25.4,
@@ -89,8 +91,10 @@ def test_statistical_rain_days_and_precipitation_distribution(tmp_path):
         {"annual_precip_in": 1200 / 25.4, "rain_days": 80,
          "rain_correction_fraction": STAT_FEEDLOT_RAIN_CORRECTION,
          "runoff_day_fraction": STAT_FEEDLOT_RUNOFF_DAY_FRACTION}, ["TN", "TP"])
+    direct = response.afo.operations["A1"]["direct"]["TP"]
+    assert direct.demand_kg == pytest.approx(expected["TP"])
     assert response.afo.feedlot_pathway_rates[0, 1, 0] == pytest.approx(
-        expected["TP"] / inputs["area_ha"]["1"])
+        min(expected["TP"], direct.supply_kg) / inputs["area_ha"]["1"])
 
 
 def test_no_feedlot_sediment_source_displaces_background_tss(tmp_path):

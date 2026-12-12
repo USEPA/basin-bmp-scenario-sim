@@ -30,7 +30,6 @@ from basin_bmp_sim.science.accounting.bmp_mass import (
     _add_mass_metrics_to_bmp_record, _removed_mass_by_parcel_kg,
 )
 from basin_bmp_sim.science.routing.outlet_delivery import _accumulate_delivered_bmp_reductions
-from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.bmp_response.records import BMPResponseInputs, OUTPUT_REMOVED, OUTPUT_TREATED
 
 
@@ -101,7 +100,6 @@ class AnnualModelRealization:
         """
         ctx = self.ctx
         load_rates = self.load_rates
-        load_state = self.load_state
         n_pol = len(ctx.inputs.pollutants)
         parcel_idx = placement_plan.choice.parcel_index
         pid = placement_plan.choice.pid
@@ -167,23 +165,23 @@ class AnnualModelRealization:
         # and therefore *increase* loading at different parcels. Count
         # those signed changes in both net BMP mass and outlet impacts.
         direct_bmp_removed = np.asarray(bmp_mass_rate_outputs[OUTPUT_REMOVED], dtype=float).copy()
-        manure_changes = (
-            apply_afo_feedlot_manure_effect(
+        if targets_feedlot:
+            direct_rates = self.response_state.afo.feedlot_pathway_rates
+            treated_host = direct_rates[parcel_idx].sum(axis=1)
+            manure_changes = apply_afo_feedlot_manure_effect(
                 ctx, str(pid), cps, load_rates,
                 response_state=self.response_state, bmp_effect_scale=recovery_effect_scale,
-            ) if targets_feedlot else []
-        )
+            )
+            # Recovery changes the remaining feedlot source as well as
+            # receiver loads. Count only its incremental direct reduction.
+            after = direct_rates[parcel_idx].sum(axis=1)
+            avoided = (treated_host - after) * float(ctx.inputs.parcel_area_ha[parcel_idx])
+            direct_bmp_removed += avoided
+            bmp_mass_rate_outputs[OUTPUT_REMOVED] += avoided
+        else:
+            manure_changes = []
         for change in manure_changes:
             bmp_mass_rate_outputs[OUTPUT_REMOVED][change["pol_idx"]] -= change["added_export_kg"]
-            if load_state is not None:
-                # Keep PLET's equivalent manure concentration diagnostic
-                # aligned with the reallocated surface nutrient mass.
-                idx = change["parcel_idx"]
-                pol = str(ctx.inputs.pollutants[change["pol_idx"]]).upper()
-                runoff_mm = parcel_surface_runoff_in(load_state.parameters[idx])[3] * 25.4
-                if runoff_mm > 0 and pol in load_state.concentrations[idx]:
-                    rate = change["added_export_kg"] / float(ctx.inputs.parcel_area_ha[idx])
-                    load_state.concentrations[idx][pol] += 100 * rate / runoff_mm
         for pol_idx, pol in enumerate(ctx.inputs.pollutants):
             bmp_rec[f"induced_manure_{str(pol).lower()}_kg_yr"] = sum(
                 ch["added_export_kg"] for ch in manure_changes if ch["pol_idx"] == pol_idx

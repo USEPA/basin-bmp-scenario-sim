@@ -146,9 +146,10 @@ scientific parameterization for each application.
 ## AFO loading
 
 Both formulations support optional mass-based manure nutrient loading. Animal
-inventories and nutrient production rates define available mass, which is
-allocated to receiving fields and multiplied by separate N/P surface-export
-fractions. The statistical baseline must exclude these explicitly modeled
+counts, occupancy and nutrient production rates define annual TN and TP.
+Collected manure goes through off-site transfers and handling before field
+application. Uncollected mass bounds direct nutrient runoff. Field surface
+export is a fraction of the applied mass. The statistical baseline must exclude these explicitly modeled
 manure and feedlot contributions. Its configured `surface_pathway` must match
 an active pathway.
 

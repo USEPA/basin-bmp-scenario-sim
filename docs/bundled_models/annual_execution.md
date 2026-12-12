@@ -232,7 +232,8 @@ Each full evaluation record contains `diagnostics` with `schema_version: 1`,
 | `afo_manure_assignments` | Manure receivers, allocation and source relationships when present. |
 | `afo_load_components` | Baseline/final feedlot and manure-field source loads. |
 | `afo_mass_ledger` | Per-receiver nutrient production, application and export accounting. |
-| `afo_operation_budgets` | Operation-level generated, available, allocated and exported nutrients. |
+| `afo_operation_budgets` | Baseline and final TN/TP balances for each operation, including direct runoff, field application and frequency of supply limits. |
+| `afo_operation_states` | The same annual flows at step 0 and after each placement, including its ID and the unexplained mass. |
 | `afo_manure_bmp_effects` | Collection/recovery effects and induced receiving-field changes when present. |
 
 Tables appear when the relevant scientific calculation produces them. Undefined

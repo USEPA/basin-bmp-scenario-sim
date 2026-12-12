@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 import numpy as np
 
+from basin_bmp_sim.science.afo.manure_allocation import validate_field_export
 from basin_bmp_sim.science.annual.parameters import PATHWAY_VALUES
 from basin_bmp_sim.science.annual.state import AnnualResponseState
 
@@ -184,6 +185,13 @@ def _apply_pathway_reduction(
             raise RuntimeError("BMP efficiency must not exceed 1 after input validation")
         multiplier = 1.0 - treatment_fraction * eff
         new_value = current_load_rate * multiplier
+        sources = response_state.afo.direct_by_cell.get(index) if targets_feedlot else None
+        if sources:
+            # Apply the response separately under each operation's supply
+            # ceiling even when several feedlots share one parcel.
+            for source in sources:
+                source.treat(multiplier)
+            new_value = sum(source.rate for source in sources)
         if not targets_feedlot:
             # The same realized treatment acts on the remaining eligible
             # mass at each gauge reached by this intervention.
@@ -203,8 +211,11 @@ def _apply_pathway_reduction(
                 manure[index] *= multiplier
             for source in response_state.afo.sources_by_parcel.get(parcel_idx, ()):
                 if source["pol_idx"] == pol_idx and source["path_idx"] == path_idx:
+                    source["field_multiplier"] *= multiplier
                     source["full_rate"] *= multiplier
                     source["current_rate"] *= multiplier
+                    if multiplier > 1.:
+                        validate_field_export(source)
             pathway_load_rates[index] = float(direct_component[index]) + new_value
     return float(removed_load_rate)
 

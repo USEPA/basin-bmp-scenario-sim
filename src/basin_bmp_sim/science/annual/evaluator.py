@@ -24,6 +24,7 @@ from basin_bmp_sim.domain.placement import BMPDesign, PlacementChoice
 from basin_bmp_sim.science.bmp_response.sampling import sample_bmp_response
 from basin_bmp_sim.science.bmp_response.records import BMPResponseInputs
 from basin_bmp_sim.science.annual.realization import AnnualModelRealization
+from basin_bmp_sim.science.accounting.afo import record_operation_states
 from basin_bmp_sim.science.annual.context import AnnualScientificContext
 from basin_bmp_sim.science.random_streams import scientific_stream, POLICY
 from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
@@ -218,6 +219,8 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
     impacts = []
     bmp_records = []
     sequence = []
+    if diagnostics:
+        record_operation_states(model.response_state, 0)
     for record, (choice, design) in zip(inventory["placements"], plans):
         identity = (choice.pid, choice.cps, "feature", record["feature_id"]) if "feature_id" in record else (choice.pid, choice.cps, "parcel")
         efficiencies, failed, scale = sample_bmp_response(ctx, choice.cps, identity=identity)
@@ -232,6 +235,7 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
                 f'{p}_export': {str(oid): previous[p][oid] - model.delivered_reductions[p][oid]
                                 for oid in ctx.inputs.outlet_oids} for p in ctx.inputs.pollutants}})
         if diagnostics:
+            record_operation_states(model.response_state, len(sequence) + 1, record["placement_id"])
             bmp_records.append(dict(bmp_record, placement_id=record['placement_id'],
                                     cost_usd=record['cost_usd']))
             current = _outlet_loads(ctx, model.load_rates, response_state=model.response_state)

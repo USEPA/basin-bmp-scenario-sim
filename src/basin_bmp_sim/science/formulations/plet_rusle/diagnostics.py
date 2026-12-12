@@ -44,7 +44,49 @@ def calculate_load_diagnostics(parameters: Mapping[str, Any], *, process_methods
     }
 
 
-def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=None) -> list[dict]:
+def _field_concentrations(row, afo, parcel_idx):
+    """Report whole-parcel runoff equivalents for a mass-based manure receiver.
+
+    Parameters
+    ----------
+    row : dict
+        Parcel diagnostics containing sampled concentrations, pollutant load
+        multipliers and initial/final runoff in inches. Updated in place.
+    afo : AFOResponseState
+        Baseline and treated manure exports and receiving-field responses.
+    parcel_idx : int
+        Index of this parcel in the load arrays.
+
+    Notes
+    -----
+    Surface treatment applies equally to the parcel background and all
+    manure sources for a pollutant. The manure arrays already sum overlapping
+    sources and include field treatment. Direct feedlot, sediment-bound and
+    subsurface mass are outside this runoff equivalent.
+    """
+    # All operations on one field share its treatment multiplier. Apply it
+    # to the background once, irrespective of the number of contributors.
+    sources = {source["pol_idx"]: source for source in afo.sources_by_parcel[parcel_idx]}
+    for pol_idx, source in sources.items():
+        label = source["nutrient"].lower()
+        row[f"sampled_concentration_{label}_mg_l"] = row[f"initial_concentration_{label}_mg_l"]
+        for stage, rates, treatment in (
+            ("initial", afo.baseline_manure_pathway_rates, 1.),
+            ("final", afo.manure_pathway_rates, source["field_multiplier"]),
+        ):
+            rate = float(rates[parcel_idx, pol_idx, source["path_idx"]])
+            runoff_mm = row[f"{stage}_annual_runoff_in"] * 25.4
+            row[f"{stage}_manure_{label}_load_rate_kg_ha_yr"] = rate
+            # One mm across a hectare is 10,000 L. A positive annual mass
+            # can occur with no water in the fixed export fraction model.
+            manure = 100. * rate / runoff_mm if runoff_mm > 0. else None
+            row[f"{stage}_manure_concentration_{label}_mg_l"] = manure
+            key = f"{stage}_concentration_{label}_mg_l"
+            background = row[key] * row[f"{stage}_load_multiplier_{label}"] * source["field_fraction"]
+            row[key] = background * treatment + manure if manure is not None else None
+
+
+def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=None, afo=None) -> list[dict]:
     """Return realized process parameters and derived PLET/RUSLE diagnostics.
 
     Parameters
@@ -63,6 +105,9 @@ def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=No
     process_methods : PletProcessMethods or None, optional
         Resolved runoff, infiltration, sediment, and nutrient kernels; ``None``
         selects the registered PLET/RUSLE implementations.
+    afo : AFOResponseState or None, optional
+        Paired manure export rates and field responses for mass-based PLET
+        receivers. Other parcels retain the sampled input concentrations.
 
     Returns
     -------
@@ -119,5 +164,7 @@ def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=No
             row[f"initial_{key}"] = value
         for key, value in calculate_load_diagnostics(final_params, process_methods=process_methods).items():
             row[f"final_{key}"] = value
+        if afo is not None and parcel_idx in afo.sources_by_parcel:
+            _field_concentrations(row, afo, parcel_idx)
         result.append(row)
     return result

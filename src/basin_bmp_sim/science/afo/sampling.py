@@ -93,8 +93,10 @@ def _draw(
                    (maximum if maximum is not None else float("inf")))
 
 
-def sample_animal_counts(ctx: Any, animals: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Copy each cohort with its realized head count for this annual baseline.
+def sample_animal_counts(
+    ctx: Any, animals: Iterable[Mapping[str, Any]], *, include_days: bool = False,
+) -> list[dict[str, Any]]:
+    """Realize cohort counts and optionally occupancy for the annual baseline.
 
     Parameters
     ----------
@@ -106,18 +108,23 @@ def sample_animal_counts(ctx: Any, animals: Iterable[Mapping[str, Any]]) -> list
     animals : Iterable[Mapping[str, Any]]
         Animal cohort rows, identified by operation and species, with counts
         and annual occupancy inputs.
+    include_days : bool, optional
+        In mass-based runs, realize days once for both excretion and feedlot
+        exposure. Concentration increments use the original count alone.
 
     Returns
     -------
     list of dict
-        Independent copies of the cohort records with realized nonnegative head
-        counts; shared sampling identities are preserved across subsequent
-        excretion draws.
+        Independent copies with nonnegative head counts and, when requested,
+        days per head in [0, 366]. Missing occupancy defaults to 365 days.
     """
     realized = []
     for identity, animal in animal_rows(animals):
         cohort = dict(animal)
         with scientific_stream(ctx, "animal_population", *identity):
             cohort["count"] = _draw(ctx, animal, "count")
+        if include_days:
+            with scientific_stream(ctx, "animal_days", *identity):
+                cohort["animal_days"] = _draw(ctx, animal, "animal_days", default=365., maximum=366.)
         realized.append(cohort)
     return realized

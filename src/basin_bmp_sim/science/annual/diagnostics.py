@@ -121,6 +121,7 @@ def build_diagnostics(model, inventory, bmp_records, sequence):
     tables["bmp_summary"] = _rows(summaries)
     parameters = build_parameter_diagnostics(
         ctx, sid, model.load_state, process_methods=model.method_plan.process_methods,
+        afo=model.response_state.afo,
     )
     if parameters:
         tables["load_parameters"] = _rows(parameters)
@@ -134,6 +135,9 @@ def build_diagnostics(model, inventory, bmp_records, sequence):
     if model.manure_mass_ledger:
         ledger = pd.DataFrame([dict(scenario=sid, **row) for row in model.manure_mass_ledger])
         tables["afo_mass_ledger"] = _rows(ledger.to_dict("records"))
+        tables["afo_operation_states"] = _rows(
+            dict(realization_id=sid, **row) for row in model.response_state.afo.budget_states
+        )
         tables["afo_operation_budgets"] = _rows(
             build_operation_budget_rows(ctx, sid, ledger, response_state=model.response_state)
         )

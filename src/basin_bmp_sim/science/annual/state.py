@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from basin_bmp_sim.science.afo.direct import DirectSource
 from basin_bmp_sim.science.routing.nested_outlets import NestedOutletLoads
 
 
@@ -19,6 +20,8 @@ class AFOResponseState:
     baseline_manure_pathway_rates: np.ndarray | None = None
     operations: dict[str, dict[str, Any]] = field(default_factory=dict)
     sources_by_parcel: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
+    direct_by_cell: dict[tuple[int, int, int], list[DirectSource]] = field(default_factory=dict)
+    budget_states: list[dict[str, Any]] = field(default_factory=list)
     effects_by_host_cps: dict[tuple[str, int], list[dict[str, Any]]] = field(default_factory=dict)
     effect_records: list[dict[str, Any]] = field(default_factory=list)
     hydrology_cache: dict[int, tuple[float | None, float | None, float | None]] = field(default_factory=dict)

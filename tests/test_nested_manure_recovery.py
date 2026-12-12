@@ -54,19 +54,23 @@ def test_nested_recovery_after_complete_surface_removal(wetland_first):
 
     # One hectare each, with 0.2 ha of P1 displaced by the feedlot.
     # Collection increases from 50% to 75%, raising field manure export by 50%.
-    for metric, background, subsurface, feedlot_eff in (
-        ("TN_export", 5., 2., .5), ("TP_export", 1.5, .5, .25),
+    for metric, background, subsurface, feedlot_eff, field_fraction in (
+        ("TN_export", 5., 2., .5, .2), ("TP_export", 1.5, .5, .25, .04),
     ):
         upper = values[metric]["UPPER"]["baseline"]
         lower = values[metric]["LOWER"]["baseline"]
         manure = upper - background
         feedlot = lower - upper - .8 * background
-        assert manure > 0 and feedlot > 0
+        # There is no handling or off-site loss here. Infer production
+        # independently from the untreated upper gauge and the original
+        # field fraction. Only 25% remains uncollected after recovery.
+        produced = manure / (.5 * field_fraction)
+        assert manure > 0 and feedlot > .25 * produced
         before = {"UPPER": upper, "LOWER": lower}
         for i, cps in enumerate(codes):
             if cps == 340:
                 upper += .5 * manure
-                feedlot *= 1 - feedlot_eff
+                feedlot = .25 * produced * (1. - feedlot_eff)
             # Complete wetland treatment leaves only groundwater and direct
             # feedlot discharge downstream, even after additional collection.
             lower = (1.8 * subsurface if 656 in codes[:i + 1] else upper + .8 * background) + feedlot

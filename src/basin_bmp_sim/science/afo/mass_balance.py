@@ -10,12 +10,14 @@ from basin_bmp_sim.science.annual.state import AnnualResponseState
 from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.random_streams import scientific_stream
 
+from .direct import DirectSource
 from .excretion import ExcretionCache, animal_production
 from .feedlot import (
     STAT_FEEDLOT_RAIN_CORRECTION,
     STAT_FEEDLOT_RAIN_DAYS,
     STAT_FEEDLOT_RUNOFF_DAY_FRACTION,
     _feedlot_runoff_kg,
+    annual_feedlot_exposure,
 )
 from .manure_allocation import _select_manure_fields
 from .parameters import _finite
@@ -124,7 +126,8 @@ def initialize_mass_balance(
     idx_map = {pid: i for i, pid in enumerate(pids)}
     areas = inputs["area_ha"]
     ops = inputs["operations"]
-    realized_animals = sample_animal_counts(ctx, inputs["animals"])
+    realized_animals = sample_animal_counts(ctx, inputs["animals"], include_days=True)
+    feedlot_animals = annual_feedlot_exposure(realized_animals)
     footprint = {pid: 0. for pid in pids}
     for op in ops:
         footprint[str(op["pid"])] += float(op["feedlot_area_ha"])
@@ -158,6 +161,7 @@ def initialize_mass_balance(
     # Sparse per-operation field sources allow later feedlot BMPs to change
     # manure availability without erasing earlier receiving-field BMP effects.
     operation_state: dict[str, dict[str, Any]] = {}
+    direct_by_cell: dict[tuple[int, int, int], list[DirectSource]] = {}
     sources_by_parcel: dict[int, list[dict[str, Any]]] = {}
     management = {str(rec["afo_id"]): rec for rec in inputs["management"]}
     excretion_cache: ExcretionCache = {}
@@ -168,18 +172,19 @@ def initialize_mass_balance(
         with scientific_stream(ctx, "manure_management", op_id):
             collection = _draw(ctx, mgt, "collection_fraction", default=1, fraction=True)
             export_fraction = _draw(ctx, mgt, "export_fraction", default=0, fraction=True)
-            available_full = {
-                "TN": produced["TN"] * (1 - export_fraction)
-                * _draw(ctx, mgt, "n_retention_fraction", default=1, fraction=True),
-                "TP": produced["TP"] * (1 - export_fraction)
-                * _draw(ctx, mgt, "p_retention_fraction", default=1, fraction=True),
+            retention = {
+                "TN": _draw(ctx, mgt, "n_retention_fraction", default=1, fraction=True),
+                "TP": _draw(ctx, mgt, "p_retention_fraction", default=1, fraction=True),
             }
+        available_full = {pol: mass * (1. - export_fraction) * retention[pol]
+                          for pol, mass in produced.items()}
         available = {pol: mass * collection for pol, mass in available_full.items()}
         operation_state[op_id] = dict(host_pid=str(op["pid"]),
                                       initial_collection=collection,
                                       current_collection=collection,
                                       available_full=available_full,
-                                      sources=[])
+                                      export_fraction=export_fraction,
+                                      retention=retention, direct={}, sources=[])
         with scientific_stream(ctx, "manure_export", op_id):
             tn_export_fraction = _draw(ctx, mgt, "tn_surface_export_fraction", fraction=True)
             tp_export_fraction = _draw(ctx, mgt, "tp_surface_export_fraction", fraction=True)
@@ -225,14 +230,15 @@ def initialize_mass_balance(
                 add = full_rate * collection
                 manure[idx, pol_idx, surface_idx] += add
                 if pol_upper in ("TN", "TP"):
-                    source = dict(op_id=op_id, parcel_idx=idx, pol_idx=pol_idx,
+                    source = dict(op_id=op_id, pid=pid, parcel_idx=idx, pol_idx=pol_idx,
                                   path_idx=surface_idx, full_rate=full_rate,
-                                  current_rate=add)
+                                  current_rate=add, field_multiplier=1.,
+                                  applied_full_kg=available_full[pol_upper] * frac,
+                                  applied_kg=applied[pol_upper],
+                                  nutrient=pol_upper, area_ha=areas[pid],
+                                  field_fraction=eligible[pid] / areas[pid])
                     operation_state[op_id]["sources"].append(source)
                     sources_by_parcel.setdefault(idx, []).append(source)
-                if state is not None and runoff_mm > 0 and pol_upper in ("TN", "TP"):
-                    # 1 mm over 1 hectare = 10,000 L; kg/ha -> mg/L = *100/mm.
-                    state.concentrations[idx][pol_upper] += 100 * add / runoff_mm
             ledger.append(dict(
                 **rec,
                 animal_n_produced_kg=produced["TN"],
@@ -258,7 +264,7 @@ def initialize_mass_balance(
         host_idx = idx_map[host]
         if state is not None:
             direct_kg = _feedlot_runoff_kg(
-                op, realized_animals, state.parameters[host_idx], ctx.inputs.pollutants
+                op, feedlot_animals, state.parameters[host_idx], ctx.inputs.pollutants
             )
         else:
             _, host_precip_mm, rain_days = _hydrology(
@@ -267,7 +273,7 @@ def initialize_mass_balance(
             # Reuse exactly the PLET feedlot CN and concentration calculations
             # already used in PLET/RUSLE mode; no independent runoff input.
             direct_kg = _feedlot_runoff_kg(
-                op, realized_animals,
+                op, feedlot_animals,
                 {"annual_precip_in": host_precip_mm / 25.4,
                  "rain_days": STAT_FEEDLOT_RAIN_DAYS if rain_days is None else rain_days,
                  "rain_correction_fraction": STAT_FEEDLOT_RAIN_CORRECTION,
@@ -275,9 +281,17 @@ def initialize_mass_balance(
                 ctx.inputs.pollutants,
             )
         for pol_idx, pol in enumerate(ctx.inputs.pollutants):
-            feedlot[host_idx, pol_idx, surface_idx] += (
-                direct_kg.get(str(pol).upper(), 0.) / areas[host]
-            )
+            nutrient = str(pol).upper()
+            index = (host_idx, pol_idx, surface_idx)
+            demand = direct_kg.get(nutrient, 0.)
+            if nutrient in produced:
+                direct = DirectSource(index, areas[host], produced[nutrient], demand, collection)
+                operation_state[op_id]["direct"][nutrient] = direct
+                direct_by_cell.setdefault(index, []).append(direct)
+                feedlot[index] += direct.rate
+            else:
+                # BOD has no excretion inventory in the TN/TP balance.
+                feedlot[index] += demand / areas[host]
     # Baseline over the AFO footprint is displaced, not counted twice. Manure
     # loads are already absolute parcel area-normalized and must not be scaled.
     baseline = response_state.pathway_load_rates
@@ -289,6 +303,7 @@ def initialize_mass_balance(
         state.baseline_pathway_load_rates = baseline.copy()
         state.baseline_concentrations = [dict(row) for row in state.concentrations]
     response_state.afo.operations = operation_state
+    response_state.afo.direct_by_cell = direct_by_cell
     response_state.afo.sources_by_parcel = sources_by_parcel
     effect_index: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for effect in sorted(inputs.get("feedlot_manure_effects", []),

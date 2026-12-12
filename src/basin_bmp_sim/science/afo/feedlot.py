@@ -10,12 +10,40 @@ from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runo
 from .parameters import (
     AFO_FEEDLOT_CURVE_NUMBERS as _FEEDLOT_CN,
     AFO_FEEDLOT_MAX_CONCENTRATIONS as _FEEDLOT_MAX_CONC,
+    _finite,
 )
 
 # Screening assumptions for statistical-mode feedlot rainfall, not PLET defaults.
 STAT_FEEDLOT_RAIN_DAYS = 120.0
 STAT_FEEDLOT_RAIN_CORRECTION = 0.90
 STAT_FEEDLOT_RUNOFF_DAY_FRACTION = 0.50
+
+
+def annual_feedlot_exposure(animals: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Convert realized mass-based cohorts to annual average feedlot counts.
+
+    Assume occupancy is spread uniformly across the year's runoff events.
+    Weight each cohort before summing equivalent animal units and applying
+    the concentration ceiling. A 366-day cohort contributes 366/365 of
+    the nominal annual exposure, consistent with excretion by animal-days.
+
+    Parameters
+    ----------
+    animals : sequence of mapping
+        Realized head counts and days per head used to calculate production.
+
+    Returns
+    -------
+    list of dict
+        Cohort copies with occupancy-adjusted counts for feedlot demand.
+        The production inventory retains its original counts.
+    """
+    result = []
+    for animal in animals:
+        days = _finite(animal.get("animal_days", 365.), "animal_days", high=366.)
+        count = _finite(animal["count"], "count")
+        result.append(dict(animal, count=count * (days / 365.)))
+    return result
 
 
 def _feedlot_concentration(op: Mapping[str, Any], animals: Sequence[Mapping[str, Any]], pol: str) -> float:

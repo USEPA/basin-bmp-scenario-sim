@@ -6,6 +6,7 @@ from basin_bmp_sim.science.annual.state import AnnualResponseState
 from typing import Any
 import numpy as np
 
+from .manure_allocation import validate_field_export
 from .parameters import _finite
 from .sampling import _draw
 
@@ -68,10 +69,27 @@ def apply_afo_feedlot_manure_effect(
         gain *= bmp_effect_scale
         old = op["current_collection"]
         new = old + (1. - old) * gain
+        # Re-evaluate the capped loss at the new supply, retaining every
+        # installed treatment multiplier. Only the difference from the
+        # already-treated host load is attributable to this recovery.
+        avoided = {}
+        for nutrient, direct in op["direct"].items():
+            avoided[nutrient] = direct.recover(new)
+            idx, pol_idx, _ = direct.index
+            rates = response_state.afo.feedlot_pathway_rates
+            # Rebuild the host cell so full recovery leaves exactly zero
+            # and co-located operations retain their own supplies.
+            updated = sum(s.rate for s in response_state.afo.direct_by_cell[direct.index])
+            delta_rate = updated - rates[direct.index]
+            rates[direct.index] = updated
+            response_state.pathway_load_rates[direct.index] += delta_rate
+            load_rates[idx, pol_idx] += delta_rate
         for source in op["sources"]:
             updated_rate = source["full_rate"] * new
             delta_rate = updated_rate - source["current_rate"]
             source["current_rate"] = updated_rate
+            source["applied_kg"] = source["applied_full_kg"] * new
+            validate_field_export(source)
             idx, pol_idx, path_idx = source["parcel_idx"], source["pol_idx"], source["path_idx"]
             response_state.pathway_load_rates[idx, pol_idx, path_idx] += delta_rate
             response_state.afo.manure_pathway_rates[idx, pol_idx, path_idx] += delta_rate
@@ -86,6 +104,8 @@ def apply_afo_feedlot_manure_effect(
             afo_id=op_id, cps=int(cps), host_pid=str(host_pid),
             recovery_fraction=gain, collection_before=old,
             collection_after=new,
+            avoided_direct_tn_kg=avoided.get("TN", 0.),
+            avoided_direct_tp_kg=avoided.get("TP", 0.),
             added_available_tn_kg=(new - old) * op["available_full"]["TN"],
             added_available_tp_kg=(new - old) * op["available_full"]["TP"],
             added_surface_tn_kg=sum(rec["added_export_kg"] for rec in changes

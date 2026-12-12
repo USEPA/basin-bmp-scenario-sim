@@ -201,7 +201,11 @@ def test_scenario_recovery_offsets_feedlot_removal_and_updates_budgets(
     assert budget.final_tp_available_kg == pytest.approx(1.5 * budget.tp_available_kg)
     assert budget.final_tn_available_kg == pytest.approx(budget.final_tn_applied_kg)
     assert tn.final_manure_field_surface_kg_yr == pytest.approx(1.5 * tn.baseline_manure_field_surface_kg_yr)
-    assert tn.final_direct_feedlot_surface_kg_yr == pytest.approx(0.5 * tn.baseline_direct_feedlot_surface_kg_yr)
+    # The 50% treatment applies to the supply still eligible after recovery.
+    untreated = min(budget.tn_direct_demand_kg, .25 * budget.tn_produced_kg)
+    assert tn.final_direct_feedlot_surface_kg_yr == pytest.approx(.5 * untreated)
+    assert effect.avoided_direct_tn_kg == pytest.approx(
+        .5 * (tn.baseline_direct_feedlot_surface_kg_yr - untreated))
     assert bmp.induced_manure_tn_kg_yr == pytest.approx(
         tn.final_manure_field_surface_kg_yr - tn.baseline_manure_field_surface_kg_yr)
     assert effect.collection_before == pytest.approx(0.5)

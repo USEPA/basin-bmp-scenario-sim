@@ -141,7 +141,9 @@ def test_plet_mass_allocation_conserves_and_preserves_subsurface(tmp_path):
     assert sum(r['tp_exported_kg'] for r in ledger) <= sum(r['tp_applied_kg'] for r in ledger)
     assert state.pathway_load_rates[2,0,1]==pytest.approx(2.)  # no manure subsurface
     assert state.pathway_load_rates[0,0,1]==pytest.approx(1.6)  # feedlot footprint
-    assert state.concentrations[2]['TN']>2
+    # The sampled background remains available independently of field export.
+    assert state.concentrations[2]['TN'] == 2.
+    assert response.afo.manure_pathway_rates[2, 0, 0] > 0
     assert response.afo.feedlot_pathway_rates[0,0,0]>0
 
 

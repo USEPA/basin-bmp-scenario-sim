@@ -417,7 +417,9 @@ def test_mass_based_integrated_baseline_bmp_and_outputs(tmp_path, monkeypatch, s
     assert not {
         "animal_manure_produced_kg", "operation_available_manure_kg", "manure_applied_kg",
     }.intersection(ledger.columns)
-    assert set(budget.columns) == {
+    assert set(budget.columns) >= {
+        "tn_unexplained_kg", "tp_unexplained_kg",
+        "final_tn_direct_runoff_kg", "final_tp_direct_runoff_kg",
         "realization_id", "afo_id", "receiver_count",
         "tn_produced_kg", "tp_produced_kg", "tn_available_kg", "tp_available_kg",
         "tn_applied_kg", "tp_applied_kg", "tn_exported_kg", "tp_exported_kg",

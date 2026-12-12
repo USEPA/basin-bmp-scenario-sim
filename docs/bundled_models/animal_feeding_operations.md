@@ -182,13 +182,49 @@ or normalized explicit weights when supplied. Allocation conserves available
 N and P across receivers. Contributions from multiple operations add on
 overlapping fields.
 
-The mass quantities are nutrients in kg/year. Wet manure, solids, crop demand,
-fertilizer substitution, legacy pools and manure-driven groundwater loading
-are outside the calculation. Direct feedlot runoff is estimated separately
-and is not deducted from field-available manure. The allocation ledger is
-therefore not a closed operation-wide nutrient balance. Handling losses are
-applied before field export fractions and should not be included a second
-time in those fractions.
+### Annual operation balance
+
+Collection is a fraction of the current year's production, before direct
+runoff. Account for TN and TP separately in kg/yr at the operation. Each
+baseline and placement state describes the same modeled year.
+
+```text
+collected = produced * collection_fraction
+offsite = collected * export_fraction
+handling_loss = (collected - offsite) * (1 - retention_fraction)
+applied = sum(application to each receiving parcel)
+uncollected = produced * (1 - collection_fraction)
+direct_before_treatment = min(direct_demand, uncollected)
+direct_runoff = min(uncollected, direct_before_treatment * remaining_fraction)
+direct_treated = max(0, direct_before_treatment - direct_runoff)
+uncollected_residual = uncollected - max(direct_before_treatment, direct_runoff)
+unexplained = produced - (offsite + handling_loss + applied + direct_runoff
+                           + direct_treated + uncollected_residual)
+```
+
+Collected and available manure are intermediate transfers. Surface export
+from receiving fields is part of the application and is counted only once.
+The residual uncollected mass has no further modeled fate. It does not
+become a source for the next inventory or year. Treatment retains a separate
+mass at the operation. A negative efficiency can mobilize some residual
+mass up to the uncollected supply. Subsequent practices act on that
+constrained loss.
+
+For example, production of 100 kg with 80% collection leaves 20 kg for
+direct runoff. An empirical demand of 35 kg is limited to 20 kg. Recovering
+half the remainder raises collection to 90 kg. A 50% runoff treatment then
+leaves 5 kg of direct loss and 5 kg of treated mass. Any field export
+resulting from the extra 10 kg collected depends on off-site transfers,
+handling and receiving-field conditions.
+
+With the default collection fraction of 1, manure-derived direct TN and TP
+are zero. Specify the fraction actually collected before runoff for the
+modeled operation. No legacy or external nutrient pool is assumed. A
+frequent limit warrants checking animal counts, exposure, management,
+feedlot area and the empirical runoff estimates. A closed budget alone
+cannot validate the inputs. Wet manure, solids, crop demand, fertilizer
+substitution and manure-driven groundwater loading remain outside the
+calculation.
 
 ### Excretion reference and overrides
 
@@ -291,11 +327,29 @@ zero export, and the cap limits export to applied mass. This option is
 unavailable for concentration-increment loading.
 
 Both options divide exported mass by total parcel hectares to obtain the
-added kg/ha/year surface rate. In PLET, positive runoff also permits an
-equivalent concentration increment of `100 * rate_kg_ha_yr / runoff_mm`
-mg/L. That concentration cannot represent Option A's positive export when
-water volume is zero. Statistical mode adds the rate directly. Neither
-option adds a manure-specific subsurface load.
+added kg/ha/year surface rate. Neither adds a subsurface manure load. A
+signed field response may increase export. If the export from one operation
+on a field would exceed its application there, the model raises an error.
+
+On mass-based PLET receivers, `load_parameters` keeps the sampled
+background in `sampled_concentration_{tn,tp}_mg_l`. The initial and final
+`concentration_{tn,tp}_mg_l` values are runoff equivalents for the field
+contribution normalized over the whole parcel. Each combines two terms.
+
+- The sampled surface background concentration times its pollutant load
+  multiplier, the fraction of the parcel outside the feedlot footprint
+  and the fraction remaining after field treatment.
+- The matching manure export rate summed over operations, converted to
+  mg/L as `100 * rate_kg_ha_yr / annual_runoff_mm`. Field treatment is
+  already included in this rate. The table also reports the separate
+  `manure_concentration_{tn,tp}_mg_l` and `manure_{tn,tp}_load_rate_kg_ha_yr`
+  with `initial_` and `final_` prefixes.
+
+These equivalents exclude direct feedlot runoff, sediment-associated
+background nutrients and groundwater. At zero runoff the equivalent
+concentrations are null. Option A still reports the annual manure mass
+and rate. Other parcels and concentration-increment runs retain their
+input concentration convention.
 
 ## Direct feedlot runoff
 
@@ -306,10 +360,10 @@ For each pollutant, PLET equivalent-animal units determine manure-pack
 concentration and annual mass.
 
 ```text
-equivalent_units = sum(count * factor_pollutant)
+equivalent_units = sum(exposed_count * factor_pollutant)
 manure_pack_fraction = min(equivalent_units / feedlot_area_acres, 100) / 100
 concentration_mg_L = manure_pack_fraction * maximum_concentration_mg_L
-load_kg_yr = annual_runoff_in * 254000 * feedlot_area_ha * concentration_mg_L / 1e6
+direct_demand_kg_yr = annual_runoff_in * 254000 * feedlot_area_ha * concentration_mg_L / 1e6
 ```
 
 The conversion is 254,000 L per hectare-inch. Maximum concentrations are
@@ -321,10 +375,15 @@ day fraction 0.50. `rain_days` can be replaced with local fixed or uncertain
 values. These statistical defaults are screening assumptions. Derived
 feedlot runoff is bounded by annual precipitation.
 
-`animal_days` scales excretion and field manure only. Direct feedlot loading
-treats the reported animal count as representative throughout the
-precipitation year. It does not simulate seasonal occupancy/rainfall
-correlation.
+Mass-based runs use `exposed_count = count * animal_days / 365` for
+each cohort before applying the density ceiling. The same count and
+occupancy draws determine production. A 366-day cohort contributes
+366/365 of nominal annual exposure. This annual approximation spreads
+occupancy uniformly over runoff events and cannot represent seasonal
+occupancy and rainfall correlations. The TN and TP demands are subject
+to the operation balance above. BOD has no modeled excretion budget.
+Concentration-increment runs retain the representative annual count
+and empirical direct loading.
 
 The routine supplies no direct feedlot TSS. Because the footprint removes
 background load for all pollutants, adding feedlots can lower modeled TSS
@@ -363,12 +422,17 @@ recalculates N/P availability and field export over the existing receivers
 and weights. Earlier field BMP reductions continue to affect newly collected
 manure. Increased field export can offset the direct feedlot reduction.
 
-The recovery fraction must be specified independently of pollutant removal
-efficiency. A CPS code alone does not imply recovered manure. Practices
-without matching rows leave collection unchanged, and concentration mode
-rejects this table. Recovery represents an explicit collection scenario
-without closing the independently estimated feedlot-plus-field nutrient
-balance.
+Specify recovery separately from runoff efficiency. A CPS code alone
+does not imply recovery. Practices without matching rows leave collection
+unchanged. Concentration-increment mode rejects the recovery table.
+
+For a practice with both effects, the model recomputes the supply limit
+after recovery, preserving the installed runoff treatments. The additional
+reduction attributable to recovery is the difference between the two
+treated direct loads at the old and new supply. If demand remains below
+both supplies, the direct change from recovery alone is zero. The
+additional collection still reaches the management and receiving-field
+calculations.
 
 ### Feedlot costing
 
@@ -397,16 +461,25 @@ explains storage and CSV export.
 | `afo_manure_assignments` | AFO, host, receiver, eligible hectares and allocation method before BMPs. Concentration mode also reports `manure_months` |
 | `afo_load_components` | Baseline/final feedlot and manure-field loads by pollutant and transport pathway. Manure-associated subsurface components remain zero |
 | `afo_mass_ledger` | Baseline mass-based per-receiver production, application, export, fractions, hectare rates and optional runoff/reference depth |
-| `afo_operation_budgets` | One row per AFO with baseline generated, available, allocated and exported N/P, allocation diagnostics and final available/applied/exported values |
-| `afo_manure_bmp_effects` | Applied recovery effects, collection before/after, extra nutrient availability and induced field exports |
+| `afo_operation_budgets` | One row per operation with baseline and `final_` nutrient flows and supply-limit frequencies |
+| `afo_operation_states` | One row per operation and step, including baseline step 0 and each placement in inventory order |
+| `afo_manure_bmp_effects` | Recovery, collection, additional field availability, induced export and additional avoided direct runoff after treatment |
 
 Operation-wide quantities repeat on each receiver row of the mass ledger.
-Do not sum those repeated columns across fields. Use operation budgets for
-operation totals and final values after recovery and agricultural BMPs.
-`tn_exported_kg` and `tp_exported_kg` are surface nutrient exports, with TP
-representing total surface P. In concentration mode, parcel
-`initial_concentration` includes the manure increment while
-`initial_subsurface` has no manure-specific addition.
+Use operation budgets for totals. For each `tn_` and `tp_` prefix,
+`exported_kg` means receiving-field surface export and
+`field_export_fraction` divides it by applied mass, with null for no
+application. `direct_demand_kg` is the empirical loss, `direct_shortfall_kg`
+is the demand above supply, and `direct_limited` flags positive shortfall.
+`direct_mobilized_kg` describes extra direct loss under a negative
+efficiency and is included in `direct_runoff_kg`. Inspect `unexplained_kg`
+for the signed budget error. `direct_limited_count` and
+`direct_limited_fraction` use all recorded steps including the baseline.
+These are frequencies along one placement sequence. For ensemble
+frequencies, compare the same step across realizations.
+
+In concentration mode, parcel `initial_concentration` includes the manure
+increment and `initial_subsurface` has no manure-specific addition.
 
 BMP records separate `direct_bmp_removed_{pollutant}_kg_yr`,
 `induced_manure_tn/tp_kg_yr` and net `removed_mass_{pollutant}_kg`.

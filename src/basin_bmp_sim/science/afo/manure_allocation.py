@@ -80,3 +80,28 @@ def _select_manure_fields(ctx: Any, inputs: Mapping[str, Any], eligible_area: Ma
                 rec["weight"] = _finite(field_row["weight"], "afo_manure_fields.weight")
             assignments.append(rec)
     return assignments
+
+
+def validate_field_export(source: Mapping[str, Any]) -> None:
+    """Check that signed treatment leaves a physical manure export fraction.
+
+    Parameters
+    ----------
+    source : mapping
+        Current mass-based contribution to one receiving parcel, with the
+        application in kg and the treated surface export rate in kg/ha.
+
+    Raises
+    ------
+    ValueError
+        If the specified practice effects would export more nutrient than
+        this operation applied to the receiver.
+    """
+    applied = source["applied_kg"]
+    export = source["current_rate"] * source["area_ha"]
+    if export > applied and not np.isclose(export, applied, rtol=1e-12, atol=0.):
+        raise ValueError(
+            f"AFO {source['op_id']} receiver {source['pid']}: {source['nutrient']} "
+            f"manure field export {export:g} kg exceeds application {applied:g} kg. "
+            "Check the export fraction and signed BMP efficiencies."
+        )
