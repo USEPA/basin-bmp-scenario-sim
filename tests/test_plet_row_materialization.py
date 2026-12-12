@@ -177,15 +177,27 @@ def test_interleaved_row_modes_keep_their_original_backing_matrix():
     _assert_rows_equal([canonical_first, *canonical], expected_canonical)
 
 
-def test_duplicate_statistic_columns_and_raw_null_keys_match_frame_iteration():
-    """Raw-label dedupe and duplicate column access retain pandas semantics."""
-    table = pd.DataFrame([[None, None, 1., 2.], [None, np.nan, 2., 3.],
-                          [None, pd.NA, 3., 4.], [1, "TN", 4., 5.]],
-                         columns=["pid", "pollutant", "value", "value"])
+@pytest.mark.parametrize("label_dtype", [object, None], ids=["object", "inferred"])
+def test_duplicate_statistic_columns_and_raw_null_keys_match_frame_iteration(label_dtype):
+    """Raw-label dedupe and duplicate column access retain pandas semantics.
+
+    Parameters
+    ----------
+    label_dtype : type or None
+        Preserve distinct null objects explicitly or use pandas inference.
+    """
+    table = pd.DataFrame({
+        "pid": [None, None, None, 1],
+        "pollutant": pd.Series([None, np.nan, pd.NA, "TN"], dtype=label_dtype),
+        "first_value": [1., 2., 3., 4.],
+        "second_value": [2., 3., 4., 5.],
+    })
+    table.columns = ["pid", "pollutant", "value", "value"]
     index = _ParcelRowIndex(table, table["pollutant"])
     for pid in ("1", "2"):
         expected = [row for _, row in index.select(pid).iterrows()]
-        assert len(expected) == (4 if pid == "1" else 3)
+        if label_dtype is object:
+            assert len(expected) == (4 if pid == "1" else 3)
         _assert_rows_equal(list(index.iter_rows(pid)), expected)
 
 
