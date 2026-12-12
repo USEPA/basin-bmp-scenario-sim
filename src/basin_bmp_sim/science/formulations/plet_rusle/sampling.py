@@ -275,6 +275,8 @@ def _sample_plet_hydrology(
         "hsg": canonical_hsg,
     }
     for parameter in _PLET_DERIVED_PARAMETERS:
+        if parameter == "cn" and str(pid) in getattr(ctx.inputs, "plet_urban_categories", {}):
+            continue
         positions = index.matching(canonical_land_cover, canonical_hsg, parameter, pid)
         if len(positions) != 1:
             raise ValueError(

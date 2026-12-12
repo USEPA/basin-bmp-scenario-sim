@@ -31,7 +31,7 @@ from shapely.geometry import box
 from shapely.prepared import prep
 
 try:
-    from utils import plet_nutrients
+    from utils import plet_nutrients, plet_urban
     from utils.create_parcel_huc import assign_parcels_to_hucs, write_parcel_huc, _read_parcels
     from utils.download_wbd_huc12 import (
         download_wbd_huc12,
@@ -50,6 +50,7 @@ try:
     )
 except ModuleNotFoundError:  # pragma: no cover - direct script execution
     import plet_nutrients
+    import plet_urban
     from create_parcel_huc import assign_parcels_to_hucs, write_parcel_huc, _read_parcels
     from download_wbd_huc12 import (
         download_wbd_huc12,
@@ -266,6 +267,16 @@ def workbook_tables(
         )
         runoff = _sheet(workbook, "7. Nutrient Concentration", {"LANDUSE", "N", "P"})
         groundwater = _sheet(workbook, "7a. Nutrient Concentration", {"LANDUSE", "N", "P"})
+        urban_sheets = {plet_urban.CURVES, plet_urban.SHARES, plet_urban.CONCENTRATIONS}
+        if urban_sheets.intersection(workbook.sheet_names):
+            if missing_sheets := urban_sheets.difference(workbook.sheet_names):
+                raise ValueError(f"Incomplete PLET urban export, missing sheets: {sorted(missing_sheets)}")
+            tables[plet_urban.TABLE] = plet_urban.urban_categories(
+                hucs,
+                _huc_sheet(workbook, plet_urban.SHARES, plet_urban.SHARE_COLUMNS),
+                _sheet(workbook, plet_urban.CURVES, {"SHG", *HSG_VALUES}),
+                _sheet(workbook, plet_urban.CONCENTRATIONS, {"POLLUTANT", *plet_urban.EMC_COLUMNS}),
+            )
         hydro_sheets = {
             name: _sheet(workbook, name, {"SHG", *HSG_VALUES})
             for name in ("6. Reference Runoff Curve", "Soil Infiltration")
@@ -312,24 +323,28 @@ def workbook_tables(
         hucs, watershed, animals, weights, runoff, groundwater,
         manure_source=manure_source, density_area=density_area,
     ))
-    # Table 7 has no urban runoff row. Never substitute groundwater chemistry.
-    LOGGER.warning(
-        "Urban surface TN/TP are absent from Table 7. Supply urban runoff inputs "
-        "and check any lower-priority defaults. Review pervious area before using urban groundwater."
-    )
+    # Detailed urban runoff uses its own category concentrations for all three
+    # pollutants. A zero TSS placeholder would be a competing aggregate input.
+    placeholder_covers = LAND_COVERS
+    if plet_urban.TABLE in tables:
+        placeholder_covers = tuple(cover for cover in LAND_COVERS if cover != "urban")
+    else:
+        LOGGER.warning(
+            "Detailed urban worksheets are absent. Urban surface TN/TP require separate "
+            "inputs. Check lower-priority defaults, urban RUSLE and groundwater pervious area."
+        )
     placeholders = pd.DataFrame.from_records([
         dict(huc_id=huc, land_cover=cover, pollutant="TSS", value=0.0, units="mg/L",
              notes="PLACEHOLDER: surface TSS requires erosion or a separate concentration input")
-        for huc in sorted(hucs) for cover in LAND_COVERS
+        for huc in sorted(hucs) for cover in placeholder_covers
     ])
     tables["surface_concentration"] = pd.concat(
         [tables["surface_concentration"], placeholders], ignore_index=True,
     )
     LOGGER.warning(
         "TSS PLACEHOLDER: Generated zero surface TSS concentrations for %d HUC12s "
-        "x %d land covers. Review sediment inputs and urban RUSLE defaults. "
-        "Detailed urban concentrations require a separate category calculation.",
-        len(hucs), len(LAND_COVERS),
+        "x %d land covers. Review sediment inputs before use.",
+        len(hucs), len(placeholder_covers),
     )
 
     hydrology = {}

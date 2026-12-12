@@ -17,6 +17,7 @@ from .sampling import (
     _sample_plet_hydrology,
 )
 from .state import PletRusleState
+from .urban import resolve_urban_inputs
 
 
 def initialize_plet_rusle_state(ctx: Any, *, process_methods=None) -> Tuple[np.ndarray, PletRusleState]:
@@ -73,6 +74,12 @@ def initialize_plet_rusle_state(ctx: Any, *, process_methods=None) -> Tuple[np.n
         combined.update(derived_hydrology)
         combined.update(rusle[i])
         combined = apply_plet_parameter_defaults(combined, ctx.inputs.pollutants)
+        categories = getattr(ctx.inputs, "plet_urban_categories", {}).get(pid)
+        if categories:
+            resolve_urban_inputs(
+                combined, concentrations[i], categories, ctx.inputs.pollutants,
+                process_methods=process_methods,
+            )
         parameters.append(combined)
         nutrient_method = (
             process_methods.nutrients if process_methods is not None

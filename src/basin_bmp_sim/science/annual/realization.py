@@ -30,7 +30,7 @@ from basin_bmp_sim.science.accounting.bmp_mass import (
     _add_mass_metrics_to_bmp_record, _removed_mass_by_parcel_kg,
 )
 from basin_bmp_sim.science.routing.outlet_delivery import _accumulate_delivered_bmp_reductions
-from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.bmp_response.records import BMPResponseInputs, OUTPUT_REMOVED, OUTPUT_TREATED
 
 
@@ -168,7 +168,7 @@ class AnnualModelRealization:
                 # aligned with the reallocated surface nutrient mass.
                 idx = change["parcel_idx"]
                 pol = str(ctx.inputs.pollutants[change["pol_idx"]]).upper()
-                runoff_mm = plet_annual_surface_runoff_in(load_state.parameters[idx])[3] * 25.4
+                runoff_mm = parcel_surface_runoff_in(load_state.parameters[idx])[3] * 25.4
                 if runoff_mm > 0 and pol in load_state.concentrations[idx]:
                     rate = change["added_export_kg"] / float(ctx.inputs.parcel_area_ha[idx])
                     load_state.concentrations[idx][pol] += 100 * rate / runoff_mm

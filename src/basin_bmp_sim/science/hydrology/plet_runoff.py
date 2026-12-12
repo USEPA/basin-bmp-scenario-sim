@@ -259,3 +259,25 @@ def plet_annual_surface_runoff_in(
     )
     annual_total_runoff = annual_storm_runoff * runoff_multiplier
     return event_rainfall, event_runoff, annual_storm_runoff, annual_total_runoff
+
+
+def parcel_surface_runoff_in(parameters: Mapping[str, Any], *, process_methods=None):
+    """Use the parcel's resolved category depths or evaluate its single curve number.
+
+    Parameters
+    ----------
+    parameters : mapping
+        Sampled parcel parameters, including resolved depths for urban mixtures.
+    process_methods : PletProcessMethods or None, optional
+        Selected runoff method for single-curve-number parcels.
+
+    Returns
+    -------
+    tuple of float
+        Event rain, event runoff, annual storm runoff and annual total runoff
+        in inches. Separate feedlot footprints use their own curve number.
+    """
+    if "_urban_runoff" in parameters:
+        return parameters["_urban_runoff"]
+    runoff = process_methods.runoff if process_methods is not None else plet_annual_surface_runoff_in
+    return runoff(parameters)

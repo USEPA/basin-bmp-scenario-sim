@@ -23,8 +23,9 @@ from basin_bmp_sim.common.table_normalization import (
 )
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
 from basin_bmp_sim.common.io import list_geopackage_tables, read_geodataframe
-from basin_bmp_sim.config.keys import ci_get
+from basin_bmp_sim.config.keys import CFG_LOAD_GENERATION, CFG_POLLUTANTS, LOAD_MODE_PLET_RUSLE, ci_get
 from basin_bmp_sim.config.annual.tables import _normalize_pathway_column
+from basin_bmp_sim.config.annual.urban import URBAN_TABLE, resolve_urban_categories
 from basin_bmp_sim.science.pollutants import normalize_pollutant_label
 
 
@@ -238,8 +239,9 @@ def load_scoped_input_tables(
     Returns
     -------
     dict[str, pandas.DataFrame] or None
-        Tables keyed by their ``input_*`` name, with scoped rows expanded to
-        modeled parcel IDs. Returns ``None`` if no HUC package or domain
+        Tables keyed by input name, with scoped rows expanded to modeled
+        parcel IDs. Category-based PLET runs also include the resolved
+        ``plet_urban_categories`` table. Returns ``None`` if no HUC package or domain
         parameter tables are configured. Input files are not modified.
 
     Raises
@@ -253,11 +255,20 @@ def load_scoped_input_tables(
 
     Notes
     -----
-    HUC inheritance uses exactly one HUC per parcel; ``area_fraction`` is
-    diagnostic, not a blending weight. Classifications such as land cover and
+    HUC inheritance uses exactly one HUC per parcel. The overlap fraction
+    in ``parcel_huc`` is diagnostic. Classifications such as land cover and
     HSG are resolved first so conditional parameter rows can be filtered.
     """
     huc_path = ci_get(cfg, "huc_parameters")
+    layers = set(list_geopackage_tables(huc_path)) if huc_path is not None else set()
+    generation = ci_get(cfg, CFG_LOAD_GENERATION) or {}
+    if not isinstance(generation, Mapping):
+        raise ValueError("load_generation must be a mapping")
+    plet = str(ci_get(generation, "mode")).strip().lower() == LOAD_MODE_PLET_RUSLE
+    method = str(ci_get(generation, "urban_method") or "auto").strip().lower()
+    if plet and method == "categories" and URBAN_TABLE not in layers:
+        raise ValueError(f"load_generation.urban_method=categories requires {URBAN_TABLE} in huc_parameters")
+    use_categories = plet and method != "aggregate" and URBAN_TABLE in layers
     domain_path = ci_get(cfg, "domain")
     domain_names = (
         _input_tables(domain_path)
@@ -266,7 +277,7 @@ def load_scoped_input_tables(
     )
     if huc_path is None and not domain_names:
         return None
-    huc_names = _input_tables(huc_path) if huc_path is not None else set()
+    huc_names = {name for name in layers if name.startswith("input_")}
     for label, names in (("domain", domain_names), ("HUC", huc_names)):
         unknown = sorted(names - KNOWN_INPUT_TABLES)
         if unknown:
@@ -277,7 +288,6 @@ def load_scoped_input_tables(
     mapping = None
     hucs = None
     if huc_path is not None:
-        layers = set(list_geopackage_tables(huc_path))
         if "hucs" not in layers:
             raise ValueError("HUC GeoPackage requires a hucs layer with huc_id identifiers")
         hucs = read_geodataframe(huc_path, layer="hucs")
@@ -315,6 +325,7 @@ def load_scoped_input_tables(
 
     tables: dict[str, pd.DataFrame] = {}
     classifications: dict[str, pd.Series] = {}
+    urban_pids: set[Any] = set()
     parcel_outlets: pd.DataFrame | None = None
     order = ["input_land_cover", "input_hsg"] + sorted(
         KNOWN_INPUT_TABLES - {"input_land_cover", "input_hsg"}
@@ -323,7 +334,10 @@ def load_scoped_input_tables(
         if name == "input_selection_weight":
             continue
         spec = INPUT_VARIABLE_SPECS[name]
-        scoped = name in domain_names or name in huc_names
+        # Expand NULL-pid surface defaults even when the only source is the
+        # parcel package. They can still serve nonurban parcels.
+        urban_surface = name == "input_surface_concentration" and bool(urban_pids)
+        scoped = name in domain_names or name in huc_names or urban_surface
         frames: list[pd.DataFrame] = []
         for scope, package, names in (
             ("parcel", parcel_path, parcel_names),
@@ -444,6 +458,10 @@ def load_scoped_input_tables(
                     raise ValueError(f"{name} cannot mix aggregate and pathway-specific rows across scopes")
             validate_unique_rows(merged, keys + ["_priority"], name)
             merged = merged.sort_values("_priority", kind="stable").drop_duplicates(keys, keep="last")
+            if urban_surface:
+                # Category concentrations supersede every inherited source.
+                # Keep exact parcel overrides independently for each pollutant.
+                merged = merged[~merged.pid.isin(urban_pids) | merged["_priority"].eq(3)]
             tables[name] = merged.drop(columns="_priority").reset_index(drop=True)
         if name in {"input_land_cover", "input_hsg"} and name in tables:
             table = tables[name]
@@ -453,4 +471,12 @@ def load_scoped_input_tables(
                 values[:] = defaults.iloc[0]["value"]
             values.update(table[table.pid.notna()].set_index("pid")["value"])
             classifications[spec.name] = values
+            if name == "input_land_cover" and use_categories:
+                urban_pids = set(values[values.eq("urban")].index)
+    if use_categories:
+        categories = reader(huc_path, URBAN_TABLE, ["huc_id", "category"], URBAN_TABLE, logger).copy()
+        categories["huc_id"] = categories.huc_id.map(normalize_huc_id)
+        tables[URBAN_TABLE] = resolve_urban_categories(
+            categories, mapping[mapping.pid.isin(urban_pids)], hucs.huc_id, ci_get(cfg, CFG_POLLUTANTS) or [],
+        )
     return tables

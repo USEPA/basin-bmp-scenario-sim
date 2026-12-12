@@ -117,7 +117,7 @@ conversion to kg/ha/year, multiply by sediment delivery ratio (default 1),
 
 | Pollutant component | Annual load rate |
 |---|---|
-| Surface TSS with complete RUSLE factors | Sediment load |
+| Surface TSS on a parcel using RUSLE | Sediment load |
 | Surface TSS without RUSLE | Runoff volume × surface concentration |
 | Surface TN or TP | Runoff-derived load + sediment load × nutrient percentage / 100 × enrichment ratio |
 | Other surface pollutants | Runoff volume × surface concentration |
@@ -131,9 +131,11 @@ concentration inputs are never synthesized. The sediment-generation delivery
 ratio is separate from the later parcel-to-outlet delivery coefficients.
 
 Configured RUSLE inputs must resolve all five factors for each parcel using
-them. Partial factor sets fail input preparation. The concentration-based TSS
-route therefore applies where RUSLE is absent, rather than silently filling
-missing factors in a configured sediment calculation.
+them. Sediment nutrient percentages, enrichment and delivery factors alone
+do not activate RUSLE. Parcels with no erosion factors require a surface
+concentration for TSS when it is modeled. The [urban category method](#urban-runoff-and-loading)
+uses event mean concentrations for all three surface pollutants, even when
+the parcel inherits erosion factors.
 
 The source kernels are `science/hydrology/plet_runoff.py`,
 `science/hydrology/plet_infiltration.py`, `science/sediment/rusle_delivery.py`
@@ -296,17 +298,51 @@ receiving field. For sampled allocation this check covers potential agricultural
 receivers before the first draw. Keep this metadata when editing generated
 concentrations. Review older or manually supplied rows without this marker.
 
+### Urban runoff and loading
+
+For each urban parcel, use the assigned HUC's Table 8 shares of **urban
+area**. Each share is a percentage divided by 100. The watershed overlap
+fraction and the workbook's urban acres do not enter the parcel calculation.
+The nine shares must sum to one within 1e-9. The calculation divides by
+their sum to remove any accepted rounding error.
+
+For each category `i`, use the parcel's soil group to select the Table 6a
+curve number. Apply the parcel's sampled rainfall, storm frequency, initial
+abstraction and runoff multiplier to get annual runoff `Q_i` in inches.
+The event mean concentrations `C_i` come from the workbook's **Urban
+pollutant concentration** sheet. With normalized shares `f_i`, compute
+
+- Annual parcel runoff (inches) = `sum(f_i × Q_i)`.
+- Surface loading (kg/ha/year) = `0.254 × sum(f_i × Q_i × C_i)`, before the pollutant multiplier.
+- Pervious fraction = `sum(f_i × (1 − impervious_fraction_i))`.
+- Annual parcel infiltration = corrected annual precipitation × infiltration
+  fraction on pervious land × pervious fraction × groundwater multiplier.
+
+The category curve numbers already represent impervious surfaces. Apply
+the pervious fraction only to infiltration. Table 7a supplies groundwater
+TN and TP. TSS has no groundwater pathway. The surface concentrations
+include suspended material, so no RUSLE sediment or attached nutrients
+are added. The impervious fractions follow the
+[EPA PLET User's Guide, Appendix C, Eq. 55](https://www.epa.gov/system/files/documents/2024-10/user-guide-oct-24-update_final_508-full.pdf#page=58).
+For the East Fork workbook they yield 45.65% pervious land.
+
+Diagnostics report the runoff-weighted surface concentration. With zero
+runoff the computed concentration is recorded as zero. Explicit parcel
+concentrations remain visible even when dry. `urban_pervious_infiltration_fraction`
+is the coefficient on pervious land. `infiltration_fraction` is its effective
+value over the full parcel. The RUSLE sediment diagnostic is zero, and the
+surface TSS load appears in the TSS pathway output. See the
+[category input schema and method selection](input_output_reference.md#urban-category-inputs).
+
 ### Workbook assumptions to review
 
-Table 7 has no urban surface TN or TP row. The converter leaves these keys
-out and warns. Supply urban runoff inputs and inspect any parcel or domain
-defaults before modeling urban parcels. The raw urban groundwater concentration
-requires appropriate pervious-area hydrology. The separate urban category
-concentrations, including TSS, require a category-specific runoff calculation
-outside this importer. The utility still generates labeled zero surface TSS
-placeholders for all land covers. Complete RUSLE factors take precedence over
-TSS concentration. Check inherited urban factors. Zero-valued user-defined
-curve numbers are omitted and require positive replacements when used.
+Table 7 has no urban surface TN or TP row. When all three detailed urban
+sheets are absent the converter warns and leaves the aggregate urban
+surface nutrients to the user. Partial urban exports fail conversion.
+Review the labeled zero TSS placeholders for land covers outside the
+category method. Check inherited erosion factors and groundwater hydrology
+before using aggregate urban inputs. Zero-valued user-defined curve numbers
+are omitted and require positive replacements when used.
 
 Existing GeoPackages do not change when this utility changes. Rebuild HUC
 inputs from the original workbook, then pass those fixed outputs explicitly

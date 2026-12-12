@@ -1,7 +1,7 @@
 """Validate PLET classifications, RUSLE parameters, and concentration coverage."""
 
 from __future__ import annotations
-from typing import Dict, Optional, Sequence
+from typing import Collection, Dict, Optional, Sequence
 import pandas as pd
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import (
     _ParcelRowIndex,
@@ -85,6 +85,7 @@ def validate_plet_runtime_inputs(
     groundwater_concentrations: Optional[pd.DataFrame],
     parcel_ids: Sequence[str],
     pollutants: Sequence[str],
+    *, urban_pids: Collection[str] = (),
 ) -> None:
     """Validate all PLET/RUSLE coverage before the simulation worker starts.
 
@@ -104,6 +105,8 @@ def validate_plet_runtime_inputs(
             Parcel identifiers in model order.
         pollutants : Sequence[str]
             Pollutant names in model order.
+        urban_pids : collection of str, optional
+            Urban parcels with validated category-specific surface inputs.
 
         Raises
         ------
@@ -190,17 +193,22 @@ def validate_plet_runtime_inputs(
         if missing_plet:
             raise ValueError(f"PLET inputs for pid={pid} are missing required parameters: {missing_plet}")
         rusle_effective = effective_parameters(rusle_inputs, pid, rusle_rows)
-        if rusle_effective:
+        # Sediment content or delivery modifiers alone do not turn on erosion.
+        # A category-specific urban source supersedes inherited erosion factors.
+        has_rusle = any(k in rusle_effective for k in _REQUIRED_RUSLE)
+        if pid not in urban_pids and has_rusle:
             missing_rusle = [name for name in _REQUIRED_RUSLE if name not in rusle_effective]
             if missing_rusle:
                 raise ValueError(f"RUSLE inputs for pid={pid} are incomplete; missing: {missing_rusle}")
         for pollutant in pollutants:
             pol = str(pollutant).upper()
-            if pol in {"TN", "TP"} and not has_concentration(surface_rows, surface_pols, pid, pol):
+            if (pid not in urban_pids and pol in {"TN", "TP"}
+                    and not has_concentration(surface_rows, surface_pols, pid, pol)):
                 raise ValueError(f"Surface concentration for pid={pid}, pollutant={pol} is required")
             if pol != "TSS" and not has_concentration(groundwater_rows, groundwater_pols, pid, pol):
                 raise ValueError(
                     f"Subsurface concentration for pid={pid}, pollutant={pol} is required in plet_rusle mode"
                 )
-            if pol == "TSS" and not rusle_effective and not has_concentration(surface_rows, surface_pols, pid, pol):
+            if (pid not in urban_pids and pol == "TSS" and not has_rusle
+                    and not has_concentration(surface_rows, surface_pols, pid, pol)):
                 raise ValueError(f"TSS for pid={pid} requires complete RUSLE inputs or a TSS concentration")

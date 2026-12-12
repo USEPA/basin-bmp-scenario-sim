@@ -204,6 +204,7 @@ class PreparedAnnualInputs:
     groundwater_loads: bool = False
     afo_inputs: Mapping[str, Any] | None = None
     feedlot_bmp_cps: frozenset[int] = frozenset()
+    plet_urban_categories: Mapping[str, tuple[dict[str, Any], ...]] = field(default_factory=dict)
 
     @cached_property
     def landscape_sha256(self) -> str:
@@ -289,6 +290,7 @@ class PreparedAnnualInputs:
                 pollutant_load_rate_is_aggregate=aggregate,
                 load_generation=generation, load_generation_mode=mode,
                 plet_inputs=deepcopy(data.get(DATA_PLET_INPUTS)),
+                plet_urban_categories=deepcopy(data.get("plet_urban_categories", {})),
                 rusle_inputs=deepcopy(data.get(DATA_RUSLE_INPUTS)),
                 pollutant_concentrations=deepcopy(data.get(DATA_POLLUTANT_CONCENTRATIONS)),
                 groundwater_concentrations=deepcopy(data.get(DATA_GROUNDWATER_CONCENTRATIONS)),

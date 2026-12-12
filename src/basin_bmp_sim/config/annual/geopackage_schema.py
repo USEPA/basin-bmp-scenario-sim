@@ -268,7 +268,13 @@ def _validate_input_package_schema(
         raise ValueError("Unknown input_* table(s) in parcels GeoPackage: " + ", ".join(details))
 
     available = table_names | set(input_tables or {})
-    missing = sorted(set(required_input_tables(load_mode)) - available)
+    required = set(required_input_tables(load_mode))
+    categories = (input_tables or {}).get("plet_urban_categories")
+    if categories is not None and not categories.empty:
+        # Table 6a supplies CN on detailed urban parcels. Hydrology lookup
+        # validation still checks every other modeled land-cover/HSG pair.
+        required.discard(GPKG_INPUT_CURVE_NUMBER)
+    missing = sorted(required - available)
     if missing:
         raise ValueError(
             f"load_generation.mode={load_mode!r} requires input table(s) missing from parcels/HUC/domain GeoPackages: {missing}"

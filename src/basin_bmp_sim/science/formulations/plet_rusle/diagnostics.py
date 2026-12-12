@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import RUSLE_REQUIRED_INPUTS
 from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
-from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.sediment.rusle_delivery import rusle_sediment_load_rate_kg_ha_yr
 
 
@@ -29,10 +29,9 @@ def calculate_load_diagnostics(parameters: Mapping[str, Any], *, process_methods
         in inches, plus annual sediment load rate in kg/ha/yr. Names include
         their units.
     """
-    runoff = process_methods.runoff if process_methods is not None else plet_annual_surface_runoff_in
     infiltration = process_methods.infiltration if process_methods is not None else plet_annual_infiltration_in
     sediment = process_methods.sediment if process_methods is not None else rusle_sediment_load_rate_kg_ha_yr
-    event_rainfall, event_runoff, annual_storm_runoff, annual_runoff = runoff(parameters)
+    event_rainfall, event_runoff, annual_storm_runoff, annual_runoff = parcel_surface_runoff_in(parameters, process_methods=process_methods)
     has_rusle = all(name in parameters for name in RUSLE_REQUIRED_INPUTS)
     sediment_load_rate_kg_ha_yr = sediment(parameters) if has_rusle else 0.0
     return {
@@ -85,6 +84,10 @@ def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=No
         final_gw_conc = load_state.groundwater_concentrations[parcel_idx]
         row: dict[str, Any] = {"scenario": sid, "pid": str(pid_i)}
         for key in sorted(set(initial_params) | set(final_params)):
+            # A category mixture has no single curve number. The four
+            # area-weighted runoff depths are reported separately below.
+            if key == "_urban_runoff":
+                continue
             row[f"initial_{key}"] = initial_params.get(key)
             row[f"final_{key}"] = final_params.get(key)
         for pol in sorted(set(initial_conc) | set(final_conc)):
@@ -109,6 +112,10 @@ def build_parameter_diagnostics(ctx, sid: int, load_state, *, process_methods=No
                 row[f"initial_{path_label}_{label}_load_rate_kg_ha_yr"] = initial_pathway_load_rate
                 row[f"final_{path_label}_{label}_load_rate_kg_ha_yr"] = final_pathway_load_rate
         for key, value in calculate_load_diagnostics(initial_params, process_methods=process_methods).items():
+            # A category mixture has no single curve number. The four
+            # area-weighted runoff depths are reported separately below.
+            if key == "_urban_runoff":
+                continue
             row[f"initial_{key}"] = value
         for key, value in calculate_load_diagnostics(final_params, process_methods=process_methods).items():
             row[f"final_{key}"] = value

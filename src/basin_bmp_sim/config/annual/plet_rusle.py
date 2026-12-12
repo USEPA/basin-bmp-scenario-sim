@@ -118,6 +118,15 @@ def load_plet_rusle_tables(
         raise ValueError(
             "plet_rusle mode requires dedicated PLET input_* tables in parcels.gpkg"
         )
+    # Carry the category rows into the workers. Only explicit parcel overrides
+    # survive in the surface concentration table for these urban parcels.
+    category_rows = (input_tables or {}).get("plet_urban_categories")
+    urban_categories = {}
+    if category_rows is not None:
+        urban_categories = {
+            str(pid): tuple(rows.to_dict("records"))
+            for pid, rows in category_rows.groupby("pid", sort=False)
+        }
     required_hydrology_pairs = _effective_plet_classification_pairs(
         plet_inputs, parcel_ids
     )
@@ -133,6 +142,7 @@ def load_plet_rusle_tables(
         hydrology_source,
         logger,
         required_pairs=required_hydrology_pairs,
+        urban_categories=bool(urban_categories),
         **({"required_parcel_pairs": parcel_pairs} if parcel_pairs else {}),
     )
     rusle_inputs = _load_parameter_stats_table(
@@ -159,10 +169,12 @@ def load_plet_rusle_tables(
         groundwater_concentrations,
         parcel_ids,
         pollutants,
+        urban_pids=urban_categories.keys(),
     )
     plet_inputs = _append_parameter_defaults(plet_inputs, pollutants)
     return {
         "plet_inputs": plet_inputs,
+        "plet_urban_categories": urban_categories,
         "rusle_inputs": rusle_inputs,
         "pollutant_concentrations": pollutant_concentrations,
         "groundwater_concentrations": groundwater_concentrations,
@@ -242,8 +254,11 @@ def _assemble_plet_hydrology_source(
     for parameter, table_name in specs:
         table = _read_model_input_table(
             cfg, table_name, ["land_cover", "hsg"], logger,
-            required=True, input_tables=input_tables,
+            required=parameter != "cn" or "plet_urban_categories" not in (input_tables or {}),
+            input_tables=input_tables,
         )
+        if table is None:
+            continue
         table.insert(2, "parameter", parameter)
         frames.append(table)
     return pd.concat(frames, ignore_index=True, sort=False)
@@ -536,12 +551,13 @@ def _load_plet_hydrology_lookup(
     logger: Any,
     required_pairs: Optional[Sequence[Tuple[str, str]]] = None,
     required_parcel_pairs: Optional[Mapping[int, Tuple[str, str]]] = None,
+    *, urban_categories: bool = False,
 ) -> pd.DataFrame:
     """Load required land-cover/HSG hydrology distributions for PLET mode.
 
     The table is long-form with one row per ``land_cover`` x ``hsg`` x
-    ``parameter``. Exactly two parameters are required for every supported
-    pairing: ``cn`` and ``infiltration_fraction``. Each row follows the same
+    ``parameter``. Every pair needs ``infiltration_fraction``. Single-curve
+    runoff also needs ``cn``. Each row follows the same
     fixed-value/distribution schema as other numeric model inputs.
 
     Parameters
@@ -556,6 +572,8 @@ def _load_plet_hydrology_lookup(
     required_parcel_pairs : mapping of int to tuple of str and str, optional
         Effective land-cover/HSG pair for each modeled parcel when the
         hydrology lookup is parcel-scoped.
+    urban_categories : bool, optional
+        Detailed urban parcels use the curve numbers from Table 6a.
 
     Returns
     -------
@@ -642,6 +660,7 @@ def _load_plet_hydrology_lookup(
         (land_cover, hsg, parameter)
         for land_cover, hsg in pairs
         for parameter in ("cn", "infiltration_fraction")
+        if not (urban_categories and land_cover == "urban" and parameter == "cn")
     }
     supplied = set(
         zip(table["land_cover"], table["hsg"], table["parameter"])
@@ -651,6 +670,7 @@ def _load_plet_hydrology_lookup(
             (pid, land_cover, hsg, parameter)
             for pid, (land_cover, hsg) in required_parcel_pairs.items()
             for parameter in ("cn", "infiltration_fraction")
+            if not (urban_categories and land_cover == "urban" and parameter == "cn")
         }
         supplied = set(table[keys].itertuples(index=False, name=None))
     missing = sorted(expected - supplied)

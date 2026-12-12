@@ -7,7 +7,7 @@ as parcel inputs, and writes ``parcel_huc`` assignments to the parcel GPKG.
 
 On initialization, ``--initial-plet-export`` can import AVG_RAIN, RAIN_DAYS,
 and ANNUAL_RAINFALL from an EPA PLET Excel export as fixed values. Subsequent
-WBD refreshes preserve the HUC12 ``input_*`` tables.
+WBD refreshes preserve the HUC12 ``input_*`` and detailed urban tables.
 """
 
 from __future__ import annotations
@@ -25,10 +25,12 @@ import geopandas as gpd
 import pandas as pd
 
 try:
+    from utils import plet_urban
     from utils.create_parcel_huc import (
         PARCEL_LAYER, _read_parcels, assign_parcels_to_hucs, write_parcel_huc,
     )
 except ModuleNotFoundError:  # pragma: no cover - direct script execution
+    import plet_urban
     from create_parcel_huc import (
         PARCEL_LAYER, _read_parcels, assign_parcels_to_hucs, write_parcel_huc,
     )
@@ -508,7 +510,7 @@ def parameter_tables_from_initial_export(
 
 
 def read_existing_parameter_tables(package: Path) -> Dict[str, pd.DataFrame]:
-    """Read existing HUC12 ``input_*`` tables for preservation on WBD refresh.
+    """Read existing HUC12 input and urban category tables for WBD refresh.
 
     Parameters
     ----------
@@ -535,6 +537,9 @@ def read_existing_parameter_tables(package: Path) -> Dict[str, pd.DataFrame]:
             "SELECT table_name FROM gpkg_contents"
         ).fetchall()
         layers = {str(row[0]) for row in rows}
+        if plet_urban.TABLE in layers:
+            categories = pd.read_sql_query('SELECT * FROM plet_urban_categories', con)
+            out[plet_urban.TABLE] = categories.drop(columns=["id"], errors="ignore")
         for parameter, table_name in PLET_PARAMETER_TABLES.items():
             if table_name not in layers:
                 continue
@@ -669,6 +674,41 @@ def _create_parameter_table(
     )
 
 
+def _write_urban_categories(con: sqlite3.Connection, rows: pd.DataFrame, valid_hucs: set[str]) -> None:
+    """Register detailed urban categories as an editable GeoPackage attribute table.
+
+    Parameters
+    ----------
+    con : sqlite3.Connection
+        Connection to the new HUC12 package.
+    rows : pandas.DataFrame
+        Fixed category parameters from the workbook or previous package.
+    valid_hucs : set of str
+        Watershed IDs retained by the refreshed geometry.
+    """
+    if "huc_id" not in rows:
+        raise ValueError("plet_urban_categories must contain huc_id")
+    rows = rows.assign(huc_id=rows["huc_id"].map(_normalize_huc12))
+    rows = plet_urban.validate_categories(rows.loc[rows.huc_id.isin(valid_hucs)])
+    # The validator selects columns from a closed list, including BOD only
+    # when present. Category shares are fractions and concentrations are mg/L.
+    coefficients = ", ".join(f'"{column}" REAL NOT NULL' for column in rows.columns[2:])
+    con.execute(
+        "CREATE TABLE plet_urban_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "huc_id TEXT NOT NULL CHECK(length(huc_id)=12), category TEXT NOT NULL, "
+        f"{coefficients}, UNIQUE(huc_id, category))"
+    )
+    con.execute(
+        "INSERT INTO gpkg_contents(table_name, data_type, identifier, description, srs_id) "
+        "VALUES (?, 'attributes', ?, ?, NULL)",
+        (plet_urban.TABLE, plet_urban.TABLE, "PLET urban category fractions, CNs and concentrations (mg/L)"),
+    )
+    columns = ", ".join(f'"{column}"' for column in rows.columns)
+    markers = ", ".join("?" for _ in rows.columns)
+    con.executemany(f"INSERT INTO plet_urban_categories ({columns}) VALUES ({markers})",
+                    rows.itertuples(index=False, name=None))
+
+
 def write_huc12_package(
     package: Path,
     hucs: gpd.GeoDataFrame,
@@ -712,6 +752,8 @@ def write_huc12_package(
                 parameter_tables.get(parameter), valid_hucs=valid_hucs, parameter=parameter
             )
             _create_parameter_table(con, table_name, rows, parameter)
+        if plet_urban.TABLE in parameter_tables:
+            _write_urban_categories(con, parameter_tables[plet_urban.TABLE], valid_hucs)
         con.commit()
     finally:
         con.close()

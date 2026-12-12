@@ -218,7 +218,7 @@ def validate_config(cfg: Dict[str, Any]) -> None:
 
     if isinstance(load_generation, dict):
         allowed_load_generation = {
-            "mode", "groundwater_loads", "treat_groundwater_with_bmps",
+            "mode", "groundwater_loads", "treat_groundwater_with_bmps", "urban_method",
             "pollutant_load_rate_pathway_fractions",
         }
         unknown_load = sorted(
@@ -229,6 +229,13 @@ def validate_config(cfg: Dict[str, Any]) -> None:
             raise ValueError(f"Unknown load_generation key(s): {unknown_load}")
 
         mode = str(load_generation.get("mode", "statistical")).strip().lower()
+        if any(str(key).lower() == "urban_method" for key in load_generation):
+            method = str(ci_get(load_generation, "urban_method")).strip().lower()
+            if mode != "plet_rusle" or method not in ("categories", "aggregate"):
+                raise ValueError("load_generation.urban_method requires plet_rusle and must be "
+                                 "'categories' or 'aggregate'")
+            if method == "categories" and not ci_get(cfg, "huc_parameters"):
+                raise ValueError("urban_method categories requires huc_parameters with plet_urban_categories")
         for key in ("groundwater_loads", "treat_groundwater_with_bmps"):
             if key not in load_generation:
                 continue

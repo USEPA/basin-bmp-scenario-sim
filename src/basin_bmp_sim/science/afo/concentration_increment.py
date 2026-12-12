@@ -8,7 +8,7 @@ import numpy as np
 
 from basin_bmp_sim.common.units import INCH_OVER_HA_TO_LITERS
 from basin_bmp_sim.science.annual.state import AnnualResponseState
-from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.random_streams import scientific_stream
 
 from .feedlot import _feedlot_runoff_kg
@@ -110,7 +110,7 @@ def initialize_concentration_increment_baseline(
             area_fraction = eligible_area[pid] / areas[pid]
             incremental_concentration = fraction * drawn_increments[key] * area_fraction
             state.concentrations[idx][pol] = base + incremental_concentration
-            runoff_in = plet_annual_surface_runoff_in(state.parameters[idx])[3]
+            runoff_in = parcel_surface_runoff_in(state.parameters[idx])[3]
             increment = runoff_in * INCH_OVER_HA_TO_LITERS * incremental_concentration / 1_000_000.
             pathway_load_rates[idx, pol_idx, 0] += increment * float(state.parameters[idx][f"load_multiplier_{pol.lower()}"])
             # Field component is later restricted to non-feedlot acreage.

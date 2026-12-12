@@ -16,7 +16,7 @@ from basin_bmp_sim.science.formulations.plet_rusle.parameters import (
 )
 from basin_bmp_sim.science.annual.parameters import validate_parameter_value
 from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
-from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.sediment.rusle_delivery import rusle_sediment_load_rate_kg_ha_yr
 
 
@@ -61,16 +61,18 @@ def calculate_plet_pathway_load_rates(
         If required resolved PLET parameters are missing.
     """
     parameters = apply_plet_parameter_defaults(parameters, pollutants)
-    missing = [name for name in _REQUIRED_RESOLVED_PLET if name not in parameters]
+    missing = [
+        name for name in _REQUIRED_RESOLVED_PLET
+        if name not in parameters and not (name == "cn" and "_urban_runoff" in parameters)
+    ]
     if missing:
         raise ValueError(f"PLET inputs are missing required parameters: {missing}")
 
     # Use the selected approved process functions for a configured formulation.
     # Direct equation calls use the standard PLET/RUSLE kernels.
-    runoff = process_methods.runoff if process_methods is not None else plet_annual_surface_runoff_in
     infiltration = process_methods.infiltration if process_methods is not None else plet_annual_infiltration_in
     sediment = process_methods.sediment if process_methods is not None else rusle_sediment_load_rate_kg_ha_yr
-    _, _, _, annual_runoff_in = runoff(parameters)
+    _, _, _, annual_runoff_in = parcel_surface_runoff_in(parameters, process_methods=process_methods)
     runoff_l_ha = annual_runoff_in * INCH_OVER_HA_TO_LITERS
     infiltration_l_ha = infiltration(parameters) * INCH_OVER_HA_TO_LITERS
     has_rusle = all(name in parameters for name in _REQUIRED_RUSLE)

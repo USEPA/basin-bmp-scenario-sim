@@ -253,10 +253,50 @@ defaults use SQL NULL for `pid` and exact integer PIDs override them.
 | `input_surface_concentration`, `input_subsurface_concentration` | `pid, pollutant` | mg/L, with pathway implied by table name |
 
 Statistical mode requires effective load-rate coverage for all parcels and
-pollutants. For PLET, every used land-cover/HSG pair needs both lookup variables.
+pollutants. For PLET, every used land-cover/HSG pair needs both lookup variables
+except that detailed urban parcels use category curve numbers.
 `avg_rain_in` supplies event rainfall and `rain_days` supplies annual rain-day
 frequency; `runoff_day_fraction` adjusts the effective number of days. [Formulation equations](model_overview.md#annual-equations-and-units)
 define concentration requirements, fallback TSS behavior and optional defaults.
+
+### Urban category inputs
+
+For PLET/RUSLE the presence of the optional `plet_urban_categories` table in
+the HUC GeoPackage selects category runoff for urban parcels. Older packages
+without it use the aggregate method. To require the table and fail early
+if it is missing, set the following in the formulation YAML.
+
+```yaml
+load_generation:
+  mode: plet_rusle
+  urban_method: categories
+```
+
+Use `urban_method: aggregate` to explicitly select single-curve runoff and
+the conventional surface concentration and RUSLE rules. Supply appropriate
+aggregate surface nutrients, hydrology and TSS or complete erosion inputs
+when choosing this option.
+
+| HUC table column | Required value |
+|---|---|
+| `huc_id`, `category` | One row per category in each HUC with modeled urban land |
+| `area_fraction` | Share of urban area in [0, 1]. Include zero shares. The nine shares must sum to 1 within 1e-9 |
+| `impervious_fraction` | Impervious share of this category in [0, 1] |
+| `cn_a`, `cn_b`, `cn_c`, `cn_d` | Category curve number for each hydrologic soil group, greater than 0 and at most 100 |
+| `tn_mg_l`, `tp_mg_l`, `tss_mg_l` | Finite, nonnegative event mean concentrations in mg/L |
+
+The categories are `commercial`, `industrial`, `institutional`, `transportation`,
+`multi_family`, `single_family`, `urban_cultivated`, `vacant_developed` and
+`open_space`. The utility also preserves optional `bod_mg_l` values.
+Category rows stay fixed during stochastic conversion. Each realization
+uses the sampled parcel forcing and infiltration coefficient.
+
+For detailed urban parcels the category curve numbers replace any aggregate
+curve number, including parcel rows. Only an exact, non-NULL `pid` in
+`input_surface_concentration` overrides a category concentration. It replaces
+all categories for the specified pollutant on that parcel. Groundwater
+uses the ordinary scope rules. See [urban runoff and loading](model_overview.md#urban-runoff-and-loading)
+for equations and diagnostic fields.
 
 ### Delivery-ratio variables
 

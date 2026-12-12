@@ -128,8 +128,12 @@ These means integrate the piecewise linear inverse CDF: sum the trapezoid areas 
 [corrected workbook import](../../docs/bundled_models/model_overview.md#workbook-nutrient-chemistry).
 They use Table 7a groundwater values for runoff and explicit zeros for
 subsurface TN and TP. These HUC rows override NULL-pid parcel defaults.
-The fixed and stochastic examples remain useful for exercising the software.
-Rebuild and review the scientific inputs before interpreting nutrient loads.
+They also lack the [urban category table](../../docs/bundled_models/input_output_reference.md#urban-category-inputs),
+so these packages use single-curve runoff and inherited erosion factors on
+urban parcels. Rebuild and review the scientific inputs before interpreting
+nutrient or sediment loads. Set `load_generation.urban_method` to `categories`
+to require the new table. The opt-in workbook tests in
+`scripts/test_water_quality_integration.py` use temporary copies of the inputs.
 
 **Other PLET assumptions.** Their zero surface TSS concentration placeholders do not eliminate sediment export: the configured RUSLE calculation supplies TSS. Two of the 18 HUCs have rainfall-correction and runoff-day-fraction estimates whose row notes identify ambiguous reconstruction without independent verification. The stochastic HUC/input distributions are illustrative sensitivities, with shared draws within their configured scopes. They are not calibrated uncertainty distributions.
 

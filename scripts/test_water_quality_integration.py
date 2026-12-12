@@ -254,3 +254,77 @@ def test_east_fork_workbook_nutrients_in_both_parameterizations(tmp_path):
                         key = "value" if path == fixed or concentration == 0 else "p50"
                         assert row[key] == pytest.approx(concentration)
                         assert row["units"] == "mg/L"
+
+
+@pytest.mark.parametrize("mode", ["deterministic", "stochastic"])
+def test_east_fork_workbook_urban_parcel_loads(tmp_path, mode):
+    """Reconcile the 24 urban parcels using independent worksheet arithmetic.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated location for regenerated HUC and stochastic inputs.
+    mode : str
+        Fixed inputs or one seeded realization with variable forcing.
+    """
+    import geopandas as gpd
+    from basin_bmp_sim.science.annual.context import AnnualScientificContext
+    from basin_bmp_sim.science.formulations.plet_rusle.baseline import initialize_plet_rusle_state
+    from utils.create_plet_model_inputs import workbook_tables
+    from utils.create_plet_vary_inputs import create_vary_inputs
+    from utils.download_wbd_huc12 import read_existing_parameter_tables, write_huc12_package
+
+    folder = CONFIG / "plet_rusle"
+    original = folder / "deterministic" / "huc_parameters.gpkg"
+    hucs = gpd.read_file(original, layer="hucs")
+    # Hold the audit's reconstructed precipitation and soil inputs fixed.
+    tables = read_existing_parameter_tables(original)
+    fresh, _ = workbook_tables(folder / "reference" / "EastFork_plet_inputs.xlsx", set(hucs.huc_id))
+    for key in ("surface_concentration", "subsurface_concentration", "plet_urban_categories"):
+        tables[key] = fresh[key]
+    fixed = tmp_path / "fixed.gpkg"
+    write_huc12_package(fixed, hucs, tables)
+    source = folder / mode / "formulation.yaml"
+    cfg = normalize_config(read_config(source))
+    resolve_config_paths(cfg, source)
+    cfg["huc_parameters"] = str(fixed)
+    if mode == "stochastic":
+        varied = tmp_path / "varied.gpkg"
+        parcels = tmp_path / "parcels.gpkg"
+        create_vary_inputs(folder / "deterministic" / "parcels.gpkg", fixed, parcels, varied)
+        cfg.update(parcels=str(parcels), huc_parameters=str(varied))
+    cfg["load_generation"]["urban_method"] = "categories"
+    validate_config(cfg)
+    inputs = PreparedAnnualInputs.from_loaded(cfg, load_and_validate_all(cfg, LOGGER), LOGGER)
+    ctx = AnnualScientificContext(cfg, inputs, LOGGER, np.random.default_rng(41), scientific_seed=41)
+    rates, state = initialize_plet_rusle_state(ctx)
+
+    # Hand-transcribed Table 8 shares, Table 6a HSG B and urban TN, TP,
+    # TSS in worksheet order. All modeled urban parcels have HSG B.
+    shares = np.array([15, 10, 10, 10, 10, 30, 5, 5, 5]) / 100
+    cn = np.array([92, 88, 88, 98, 85, 72, 78, 85, 69])
+    concentrations = np.array([
+        [2., 2.5, 1.8, 3., 2.2, 2.2, 1.9, 1.5, 1.5],
+        [.2, .4, .3, .5, .4, .4, .3, .15, .15],
+        [75., 120., 67., 150., 100., 100., 150., 70., 70.],
+    ])
+    urban = [i for i, p in enumerate(state.parameters) if p["land_cover"] == "urban"]
+    assert len(urban) == 24
+    areas = np.asarray(inputs.parcel_area_ha)[urban]
+    assert areas.sum() == pytest.approx(266.497289)
+    assert list(state.pollutants) == ["TN", "TP", "TSS"]
+    for i in urban:
+        p = state.parameters[i]
+        assert p["hsg"] == "B" and p["ia_ratio"] == 0.
+        assert p["urban_pervious_fraction"] == pytest.approx(.4565)
+        rain = p["avg_rain_in"]
+        days = p["rain_days"] * p["runoff_day_fraction"]
+        runoff = days * rain**2 / (rain + 1000 / cn - 10)
+        expected = .254 * (concentrations @ (shares * runoff))
+        np.testing.assert_allclose(state.pathway_load_rates[i, :, 0], expected, rtol=1e-10)
+        if mode == "deterministic":
+            # HSG B infiltration fraction and Table 7a groundwater chemistry.
+            groundwater = .254 * rain * days * .24 * .4565 * np.array([1.50, .063, 0.])
+            np.testing.assert_allclose(state.pathway_load_rates[i, :, 1], groundwater, rtol=1e-10)
+    if mode == "deterministic":
+        assert areas @ rates[urban, 2] == pytest.approx(86126.73, abs=.01)

@@ -7,7 +7,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from basin_bmp_sim.science.annual.state import AnnualResponseState
-from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.random_streams import scientific_stream
 
 from .excretion import animal_production
@@ -208,7 +208,7 @@ def initialize_mass_balance(
             elif state is not None:
                 # Observed PLET runoff is used only for reporting and an
                 # equivalent concentration, never as a factor in Option A.
-                runoff_mm = plet_annual_surface_runoff_in(state.parameters[idx])[3] * 25.4
+                runoff_mm = parcel_surface_runoff_in(state.parameters[idx])[3] * 25.4
             exported_full = manure_surface_export_kg(
                 applied_n_kg=available_full["TN"] * frac,
                 applied_p_kg=available_full["TP"] * frac,
@@ -366,7 +366,7 @@ def _hydrology(
                 )
         return cache[key]
     params = state.parameters[idx]
-    runoff_mm = plet_annual_surface_runoff_in(params)[3] * 25.4
+    runoff_mm = parcel_surface_runoff_in(params)[3] * 25.4
     rain = params.get("annual_precip_in")
     if rain is None:
         correction = float(params.get("rain_correction_fraction", 1.0))

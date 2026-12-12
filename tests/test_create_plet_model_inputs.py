@@ -318,7 +318,8 @@ def test_workbook_numeric_tables_and_reconstruction(caplog, synthetic_inputs):
     assert set(tss["value"]) == {0.0}
     assert tss["notes"].str.contains("PLACEHOLDER").all()
     assert tables["subsurface_concentration"].query("pollutant == 'TSS'").empty
-    assert any("TSS PLACEHOLDER" in rec.message and "urban RUSLE" in rec.message
+    assert "Detailed urban worksheets are absent" in caplog.text
+    assert any("TSS PLACEHOLDER" in rec.message
                for rec in caplog.records)
     assert hydrology["cn"].query("land_cover == 'urban' and hsg == 'A'").iloc[0]["value"] == 83
     assert len(hydrology["cn"]) == 16  # PLET exports zero, undefined user-defined CNs.
