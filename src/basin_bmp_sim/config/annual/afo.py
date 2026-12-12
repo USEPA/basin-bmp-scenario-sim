@@ -26,7 +26,53 @@ from basin_bmp_sim.science.afo.parameters import (
     AFO_FEEDLOT_MAX_CONCENTRATIONS as _FEEDLOT_MAX_CONC,
     _EXCRETION_PARAMETERS, _animal_species, _finite,
 )
-from basin_bmp_sim.science.formulations.plet_rusle.parameters import normalize_plet_land_cover
+from basin_bmp_sim.science.formulations.plet_rusle.parameters import (
+    _ParcelRowIndex, normalize_plet_land_cover,
+)
+
+
+def validate_plet_manure_sources(afo: Mapping[str, Any], surface: pd.DataFrame,
+                                 parameters: pd.DataFrame) -> None:
+    """Prevent AFO field additions on top of workbook-manured runoff.
+
+    Parameters
+    ----------
+    afo : mapping
+        Prepared operations and explicit receiving parcels.
+    surface : pandas.DataFrame
+        Resolved surface concentrations for the configured pollutants.
+    parameters : pandas.DataFrame
+        Validated PLET parameters, including fixed land cover.
+    """
+    marker = "plet_manure_months"
+    if surface is None or marker not in surface or not surface[marker].notna().any():
+        return
+    active = [op for op in afo["operations"]
+              if afo["method"] == "mass_based" or float(op["manure_months"]) > 0]
+    explicit = {op["afo_id"] for op in active if op["allocation"] == "explicit"}
+    receivers = {row["pid"] for row in afo["fields"] if row["afo_id"] in explicit}
+    if any(op["allocation"] == "sampled" for op in active):
+        # Match the eligible pool before any realization draws its fields.
+        available = afo["area_ha"].copy()
+        for op in afo["operations"]:
+            available[op["pid"]] -= float(op["feedlot_area_ha"])
+        tolerance = 1e-12 if afo["method"] == "mass_based" else 1e-10
+        cover = parameters[parameters["parameter"] == "land_cover"]
+        covers = _ParcelRowIndex(cover, cover["parameter"])
+        for pid, area in available.items():
+            if area > tolerance and next(covers.iter_rows(pid))["value"] in {"cropland", "pastureland"}:
+                receivers.add(pid)
+    concentrations = _ParcelRowIndex(surface, surface["pollutant"])
+    for pid in sorted(receivers):
+        for row in concentrations.iter_rows(pid):
+            if row["pollutant"] not in {"TN", "TP"} or pd.isna(row[marker]):
+                continue
+            if _finite(row[marker], marker, high=12.) > 0:
+                raise ValueError(
+                    f"Receiving pid {pid} has workbook manure in {row['pollutant']} runoff "
+                    "and could receive AFO manure. Rebuild with --manure-source external "
+                    "to prevent double counting."
+                )
 
 
 def _need_columns(df: pd.DataFrame, name: str, required: Sequence[str]) -> None:

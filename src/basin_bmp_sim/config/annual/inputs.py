@@ -275,7 +275,7 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
                 raise ValueError("feedlot_bmp_cps must be distinct CPS codes present in cps")
             if set(feedlot_bmp_cps).intersection({412, 656, 657}):
                 raise ValueError("feedlot_bmp_cps cannot include buffer or wetland CPS")
-            from basin_bmp_sim.config.annual.afo import load_afo_inputs
+            from basin_bmp_sim.config.annual.afo import load_afo_inputs, validate_plet_manure_sources
             afo_inputs = load_afo_inputs(
                 afo_path, parcels, pollutants, method=method, mode=load_mode,
                 pathways=pathways, surface_pathway=surface_pathway,
@@ -286,6 +286,10 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
                 reference_runoff_mm=ci_get(manure_cfg, "reference_runoff_mm"),
                 feedlot_bmp_cps=feedlot_bmp_cps,
             )
+            if load_mode == LOAD_MODE_PLET_RUSLE:
+                validate_plet_manure_sources(
+                    afo_inputs, plet_tables["pollutant_concentrations"], plet_tables["plet_inputs"]
+                )
         elif ci_get(cfg, "feedlot_bmp_cps") or ci_get(cfg, "manure_loading"):
             raise ValueError("feedlot_bmp_cps and manure_loading require animal_operations")
 

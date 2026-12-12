@@ -124,7 +124,14 @@ With the development and annual extras installed, `python -m pytest scripts/test
 
 These means integrate the piecewise linear inverse CDF: sum the trapezoid areas between the supplied percentile points from probability zero to one, matching the input sampler. They are distribution expectations, not estimated results from a particular run. Fixed cost components also differ from the centers of the stochastic cost inputs: each fixed component equals its stochastic `p05`. Cover crops total $95/ha in the fixed files; the stochastic components' `p50` values sum to $155/ha. Because components are sampled independently, that sum is not necessarily the median total cost. Comparing the fixed and stochastic studies therefore changes expected loading and costs as well as their variability.
 
-**Effective PLET inputs.** HUC rows override NULL-pid parcel defaults. Both PLET packages supply zero HUC subsurface nutrient concentrations as explicit placeholders, so these studies do not demonstrate groundwater nutrient response. Their zero surface TSS concentration placeholders do not eliminate sediment export: the configured RUSLE calculation supplies TSS. Two of the 18 HUCs have rainfall-correction and runoff-day-fraction estimates whose row notes identify ambiguous reconstruction without independent verification. The stochastic HUC/input distributions are illustrative sensitivities, with shared draws within their configured scopes. They are not calibrated uncertainty distributions.
+**PLET demonstration limitation.** Both packaged HUC files predate the
+[corrected workbook import](../../docs/bundled_models/model_overview.md#workbook-nutrient-chemistry).
+They use Table 7a groundwater values for runoff and explicit zeros for
+subsurface TN and TP. These HUC rows override NULL-pid parcel defaults.
+The fixed and stochastic examples remain useful for exercising the software.
+Rebuild and review the scientific inputs before interpreting nutrient loads.
+
+**Other PLET assumptions.** Their zero surface TSS concentration placeholders do not eliminate sediment export: the configured RUSLE calculation supplies TSS. Two of the 18 HUCs have rainfall-correction and runoff-day-fraction estimates whose row notes identify ambiguous reconstruction without independent verification. The stochastic HUC/input distributions are illustrative sensitivities, with shared draws within their configured scopes. They are not calibrated uncertainty distributions.
 
 The selected PLET cover-crop efficiencies remain fixed at 0.20 for surface TN, 0.07 for surface TP and 0.10 for surface TSS, including in the stochastic files where `Min`, `Mean` and `Max` coincide. Its stochastic outcomes reflect baseline inputs, failure, placement and cost variation. The `mixed` scientific-input source metadata describes that existing variability without claiming an empirical separation of aleatory and epistemic sources. A failed BMP retains the configured `bmp_fail_reduction` fraction of its sampled efficiency: 25% in the stochastic statistical study and 50% in the stochastic PLET study.
 

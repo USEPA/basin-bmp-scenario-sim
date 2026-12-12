@@ -597,7 +597,10 @@ def _normalize_parameter_table_for_write(
     for column in base.columns:
         if column not in out.columns:
             out[column] = None
-    return out[list(base.columns)].reset_index(drop=True)
+    columns = list(base.columns)
+    if parameter == "surface_concentration" and "plet_manure_months" in out:
+        columns.append("plet_manure_months")
+    return out[columns].reset_index(drop=True)
 
 
 def _create_parameter_table(
@@ -628,6 +631,10 @@ def _create_parameter_table(
         ('                land_cover TEXT NOT NULL,\n' if parameter in LAND_COVER_PARAMETERS else '')
         + ('                pollutant TEXT NOT NULL,\n' if parameter in CONCENTRATION_PARAMETERS else '')
     )
+    # Keep provenance through both the initial write and later HUC refreshes.
+    has_months = parameter == "surface_concentration" and "plet_manure_months" in rows
+    if has_months:
+        other_keys += '                plet_manure_months REAL CHECK(plet_manure_months BETWEEN 0 AND 12),\n'
     keys = ", ".join(_parameter_keys(parameter))
     sql = (
         f'CREATE TABLE "{table_name}" (\n'
@@ -650,6 +657,8 @@ def _create_parameter_table(
     if rows.empty:
         return
     columns = list(_empty_parameter_table(parameter).columns)
+    if has_months:
+        columns.append("plet_manure_months")
     placeholders = ",".join("?" for _ in columns)
     quoted = ",".join(f'"{column}"' for column in columns)
     values = []

@@ -31,6 +31,7 @@ from shapely.geometry import box
 from shapely.prepared import prep
 
 try:
+    from utils import plet_nutrients
     from utils.create_parcel_huc import assign_parcels_to_hucs, write_parcel_huc, _read_parcels
     from utils.download_wbd_huc12 import (
         download_wbd_huc12,
@@ -48,6 +49,7 @@ try:
         normalize_wfs_axis_order,
     )
 except ModuleNotFoundError:  # pragma: no cover - direct script execution
+    import plet_nutrients
     from create_parcel_huc import assign_parcels_to_hucs, write_parcel_huc, _read_parcels
     from download_wbd_huc12 import (
         download_wbd_huc12,
@@ -215,8 +217,9 @@ def _rows(records: list[dict], label: str) -> pd.DataFrame:
 
 def workbook_tables(
     path: Path, hucs: set[str], *, export: pd.DataFrame | None = None,
+    manure_source: str | None = None, density_area: str | None = None,
 ) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
-    """Extract numeric PLET inputs; intentionally ignore exported land-use areas.
+    """Extract HUC forcing, using workbook acres only for livestock classification.
 
     Parameters
     ----------
@@ -228,6 +231,10 @@ def workbook_tables(
     export : pd.DataFrame | None
         Normalized PLET export rows used for climate or concentration
         reconstruction.
+    manure_source : str or None
+        Choose external manure loading or workbook month weighting.
+    density_area : str or None
+        Choose agricultural or watershed acres when livestock classes differ.
 
     Returns
     -------
@@ -243,7 +250,11 @@ def workbook_tables(
     export = export.loc[export["huc_id"].isin(hucs)].copy()
     tables = parameter_tables_from_initial_export(export, source_label=path.name)
     with pd.ExcelFile(path, engine="calamine") as workbook:
-        watershed = _huc_sheet(workbook, "1. Watershed Land Use", {"SHG"})
+        watershed = _huc_sheet(workbook, "1. Watershed Land Use",
+                               {"SHG", "CROPLAND", "PASTURELAND", "TOTAL"})
+        animals = _huc_sheet(workbook, "2. Agricultural Animals",
+                             {*plet_nutrients.ANIMAL_FIELDS, *plet_nutrients.MONTH_FIELDS.values()})
+        weights = _sheet(workbook, "Animal Weight", set())
         soil = _huc_sheet(
             workbook, "5. Universal Soil Loss Equation",
             {f"{prefix}_{parameter.upper()}" for prefix in RUSLE_COLUMNS.values()
@@ -253,7 +264,8 @@ def workbook_tables(
             workbook, "4. Nutrient and E.Coli Content",
             {"SOIL_N_CONC", "SOIL_P_CONC"},
         )
-        nutrients = _sheet(workbook, "7a. Nutrient Concentration", {"LANDUSE", "N", "P"})
+        runoff = _sheet(workbook, "7. Nutrient Concentration", {"LANDUSE", "N", "P"})
+        groundwater = _sheet(workbook, "7a. Nutrient Concentration", {"LANDUSE", "N", "P"})
         hydro_sheets = {
             name: _sheet(workbook, name, {"SHG", *HSG_VALUES})
             for name in ("6. Reference Runoff Curve", "Soil Infiltration")
@@ -296,39 +308,27 @@ def workbook_tables(
         hsg_rows.append({"huc_id": huc, "value": hsg, "notes": "PLET sheet 1, SHG"})
     tables["hsg"] = _rows(hsg_rows, "hsg")
 
-    nutrients["land_cover"] = nutrients["LANDUSE"].map(
-        lambda v: None if str(v).strip().lower() == "feedlots" else _cover(v)
-    )
-    nutrients = nutrients.dropna(subset=["land_cover"])
-    if nutrients["land_cover"].duplicated().any() or set(nutrients["land_cover"]) != set(LAND_COVERS):
-        raise ValueError("PLET nutrient sheet must have one row per PLET land cover")
-    for kind in ("surface", "subsurface"):
-        records = []
-        for huc in sorted(hucs):
-            for row in nutrients.itertuples(index=False):
-                for source, pollutant in (("N", "TN"), ("P", "TP")):
-                    value = _numeric(getattr(row, source), f"{row.land_cover} {source}")
-                    records.append({
-                        "huc_id": huc, "land_cover": row.land_cover, "pollutant": pollutant,
-                        "value": value if kind == "surface" else 0.0,
-                        "units": "mg/L",
-                        "notes": "PLET sheet 7a" if kind == "surface" else
-                                 "Zero subsurface concentration; PLET sheet 7a supplies surface only",
-                    })
-            if kind == "surface":
-                for cover in LAND_COVERS:
-                    records.append({
-                        "huc_id": huc, "land_cover": cover, "pollutant": "TSS",
-                        "value": 0.0, "units": "mg/L",
-                        "notes": "PLACEHOLDER: PLET workbook has no TSS concentration; "
-                                 "review and replace or override at parcel scale",
-                    })
-        tables[f"{kind}_concentration"] = _rows(records, f"{kind} concentrations")
+    tables.update(plet_nutrients.nutrient_tables(
+        hucs, watershed, animals, weights, runoff, groundwater,
+        manure_source=manure_source, density_area=density_area,
+    ))
+    # Table 7 has no urban runoff row. Never substitute groundwater chemistry.
     LOGGER.warning(
-        "TSS PLACEHOLDER: PLET workbook has no TSS concentration; generated zero "
-        "surface TSS concentrations for %d HUC12s x %d land covers. Review and "
-        "replace these values or provide parcel TSS overrides before modeling. "
-        "Workbook also has no urban RUSLE factors; review urban TSS/RUSLE inputs.",
+        "Urban surface TN/TP are absent from Table 7. Supply urban runoff inputs "
+        "and check any lower-priority defaults. Review pervious area before using urban groundwater."
+    )
+    placeholders = pd.DataFrame.from_records([
+        dict(huc_id=huc, land_cover=cover, pollutant="TSS", value=0.0, units="mg/L",
+             notes="PLACEHOLDER: surface TSS requires erosion or a separate concentration input")
+        for huc in sorted(hucs) for cover in LAND_COVERS
+    ])
+    tables["surface_concentration"] = pd.concat(
+        [tables["surface_concentration"], placeholders], ignore_index=True,
+    )
+    LOGGER.warning(
+        "TSS PLACEHOLDER: Generated zero surface TSS concentrations for %d HUC12s "
+        "x %d land covers. Review sediment inputs and urban RUSLE defaults. "
+        "Detailed urban concentrations require a separate category calculation.",
         len(hucs), len(LAND_COVERS),
     )
 
@@ -869,7 +869,7 @@ def _rename_parcel_layer(path: Path, layer: str) -> None:
 def prepare_plet_inputs(
     parcel_path: Path, parcel_layer: str, workbook: Path, *, sssurgo_hsg_true: bool = False,
     nlcd_source: Callable[[tuple[float, float, float, float]], NLCDImage] = download_nlcd,
-    verbose: bool = False,
+    verbose: bool = False, manure_source: str | None = None, density_area: str | None = None,
 ) -> tuple[Path, Path]:
     """Build both outputs; injectable NLCD source enables offline tests.
 
@@ -889,6 +889,10 @@ def prepare_plet_inputs(
         image.
     verbose : bool
         Whether to print progress details during input preparation.
+    manure_source : str or None
+        Manure handling policy for Table 7.
+    density_area : str or None
+        Acreage basis for Table 7 livestock classes.
 
     Returns
     -------
@@ -911,7 +915,9 @@ def prepare_plet_inputs(
         download_wbd_huc12(bounds), parcels_wgs84, threshold=0.75)
     retained = set(hucs["huc_id"].astype(str))
     export = read_initial_plet_export(workbook)
-    tables, hydrology = workbook_tables(workbook, retained, export=export)
+    tables, hydrology = workbook_tables(
+        workbook, retained, export=export, manure_source=manure_source, density_area=density_area,
+    )
     if sssurgo_hsg_true:
         tables["hsg"] = pd.DataFrame()
     export = export.loc[export["huc_id"].isin(retained)]
@@ -976,6 +982,11 @@ def main() -> None:
     parser.add_argument("parcels", type=Path, help="Input parcel GeoPackage")
     parser.add_argument("parcel_layer", help="Parcel polygon layer name")
     parser.add_argument("workbook", type=Path, help="EPA PLET XLSX export")
+    parser.add_argument("--manure-source", choices=plet_nutrients.MANURE_SOURCES,
+                        help="For positive manure months use external for separate AFO loads "
+                             "or workbook to include the manure-weighted runoff chemistry")
+    parser.add_argument("--density-area", choices=plet_nutrients.DENSITY_AREAS,
+                        help="Acreage basis for livestock density when Table 7 classes disagree")
     parser.add_argument("--sssurgo_hsg_true", action="store_true",
                         help="Use dominant USDA SSURGO HSG per parcel instead of workbook HUC12 SHG")
     parser.add_argument("--verbose", action="store_true",
@@ -1003,7 +1014,8 @@ def main() -> None:
         LOGGER.info("Starting PLET input preparation; audit log: %s", log_path)
         out, forcing = prepare_plet_inputs(
             args.parcels, args.parcel_layer, args.workbook,
-            sssurgo_hsg_true=args.sssurgo_hsg_true, verbose=args.verbose)
+            sssurgo_hsg_true=args.sssurgo_hsg_true, verbose=args.verbose,
+            manure_source=args.manure_source, density_area=args.density_area)
         LOGGER.info("Created %s and %s", out, forcing)
     finally:
         LOGGER.removeHandler(handler)

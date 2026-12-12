@@ -298,3 +298,21 @@ def test_refuses_to_replace_source(tmp_path: Path) -> None:
         utility.create_vary_inputs(
             parcel_source, huc_source, parcel_source, tmp_path / "test.gpkg",
         )
+
+
+def test_legacy_workbook_warning_does_not_change_groundwater_zeros(tmp_path):
+    """Identify the obsolete converter output without inventing concentrations.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated input and output directory.
+    """
+    source = tmp_path / "old.gpkg"
+    _write_input_table(source, "input_subsurface_concentration", "huc_id", [
+        _input_row("huc_id", "123456789001", 0., pollutant="TN",
+                   notes="Zero subsurface concentration; PLET sheet 7a supplies surface only"),
+    ])
+    with sqlite3.connect(source) as connection, pytest.warns(UserWarning, match="Legacy PLET"):
+        assert not utility._populate(connection, "huc12")
+    assert _sql(source, "SELECT value, p50 FROM input_subsurface_concentration") == [(0., None)]

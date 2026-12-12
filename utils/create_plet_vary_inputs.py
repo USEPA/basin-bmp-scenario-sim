@@ -37,8 +37,10 @@ Scientific/modeling limitations:
   are sampled independently for each parcel unless the user adds a group.
 * The current sampler does not constrain correlation between curve number and
   infiltration, nor between different climate variables or neighboring HUC12s.
-* Zero subsurface and TSS concentrations in the HUC12 source are deliberately
-  preserved: they are placeholders/assumptions, not evidence of zero pollution.
+* Positive surface and shallow groundwater nutrient concentrations retain
+  their respective fixed values as medians. Zeros stay fixed. Use the corrected
+  deterministic HUC package as the source to avoid carrying over old Table 7a
+  runoff values and zero groundwater placeholders.
 * Neutral routing/transport coefficients (all 1), selection weights, fixed
   classes and deliberately zero initial-abstraction factors remain unchanged.
 
@@ -52,6 +54,7 @@ import math
 import os
 import sqlite3
 import tempfile
+import warnings
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
@@ -227,6 +230,15 @@ def _populate(connection: sqlite3.Connection, location: str) -> Counter[str]:
             continue
         connection.row_factory = sqlite3.Row
         records = connection.execute(f'SELECT * FROM "{table}"').fetchall()
+        if (location == "huc12" and table == "input_subsurface_concentration"
+                and "notes" in cols and any(
+                    row["notes"] == "Zero subsurface concentration; PLET sheet 7a supplies surface only"
+                    for row in records)):
+            warnings.warn(
+                "Legacy PLET workbook mapping detected. Rebuild fixed inputs with "
+                "create_plet_model_inputs.py before interpreting stochastic nutrient loads.",
+                UserWarning, stacklevel=2,
+            )
         for row in records:
             raw = row["value"]
             if raw is None:

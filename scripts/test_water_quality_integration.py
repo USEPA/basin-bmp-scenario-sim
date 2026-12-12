@@ -207,3 +207,50 @@ def test_end_to_end_water_quality_tutorial(tmp_path):
     assert parcels['n_rows'] > 3000
     assert {'evaluation.inventory_id', 'evaluation.parameter_set_id', 'evaluation.replicate_id'} <= set(parcels['columns'])
     assert (diagnostic_dir / parcels['file']).is_file()
+
+
+def test_east_fork_workbook_nutrients_in_both_parameterizations(tmp_path):
+    """Check all 18 HUCs in fresh fixed and stochastic copies of the workbook chemistry.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated working directory for scratch GeoPackages.
+    """
+    from utils.create_plet_model_inputs import workbook_tables
+    from utils.create_plet_vary_inputs import create_vary_inputs
+    from utils.download_wbd_huc12 import (
+        read_existing_parameter_tables, read_initial_plet_export, write_huc12_package,
+    )
+    import geopandas as gpd
+
+    folder = CONFIG / "plet_rusle"
+    book = folder / "reference" / "EastFork_plet_inputs.xlsx"
+    hucs = gpd.read_file(folder / "deterministic" / "huc_parameters.gpkg", layer="hucs")
+    ids = set(hucs["huc_id"])
+    assert len(ids) == 18 and ids == set(read_initial_plet_export(book)["huc_id"])
+    tables, _ = workbook_tables(book, ids)
+    fixed, varied = tmp_path / "fixed.gpkg", tmp_path / "varied.gpkg"
+    write_huc12_package(fixed, hucs, tables)
+    create_vary_inputs(folder / "deterministic" / "parcels.gpkg", fixed,
+                       tmp_path / "parcels.gpkg", varied)
+
+    # Hand-transcribed Table 7 non-manured values and Table 7a groundwater.
+    expected = {
+        "surface_concentration": {"cropland": (1.90, .30), "pastureland": (4., .30),
+                                  "forest": (2.42, .21), "user_defined": (0., 0.)},
+        "subsurface_concentration": {"cropland": (1.44, .063), "pastureland": (1.44, .063),
+                                     "forest": (.11, .009), "user_defined": (0., 0.),
+                                     "urban": (1.5, .063)},
+    }
+    for path in (fixed, varied):
+        result = read_existing_parameter_tables(path)
+        for table, covers in expected.items():
+            rows = result[table].set_index(["huc_id", "land_cover", "pollutant"])
+            for huc in ids:
+                for cover, pair in covers.items():
+                    for pol, concentration in zip(("TN", "TP"), pair):
+                        row = rows.loc[(huc, cover, pol)]
+                        key = "value" if path == fixed or concentration == 0 else "p50"
+                        assert row[key] == pytest.approx(concentration)
+                        assert row["units"] == "mg/L"

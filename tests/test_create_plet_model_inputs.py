@@ -41,6 +41,7 @@ def _write_synthetic_workbook(path: Path) -> None:
             "RAIN_DAYS": [100, 100],
             "ANNUAL_RAINFALL": [100, 200],
             "SHG": ["C", "B"],
+            "CROPLAND": [7., 7.], "PASTURELAND": [3., 3.], "TOTAL": [10., 10.],
         }
     )
     rusle = {"WATERSHED": [HUC_A, HUC_B]}
@@ -57,11 +58,26 @@ def _write_synthetic_workbook(path: Path) -> None:
             "SOIL_P_CONC": [0.0308, 0.04],
         }
     )
+    animals = pd.DataFrame({
+        "WATERSHED": [HUC_A, HUC_B],
+        "BEEF_CATTLE": [15, 25], "SWINE": [0, 0], "DAIRY_CATTLE": [0, 0],
+        "SHEEP": [0, 0], "HORSE": [0, 0], "CHICKEN": [0, 0],
+        "TURKEY": [0, 0], "DUCK": [0, 0],
+        "NUM_MON_MANURE_CROP": [0, 0], "NUM_MON_MANURE_PAST": [0, 0],
+    })
+    surface = pd.DataFrame({
+        "LANDUSE": ["1. L-Cropland", "1a. w/ manure", "2. M-Cropland", "2a. w/ manure",
+                    "3. H-Cropland", "3a. w/ manure", "4. L-Pastureland", "4a. w/ manure",
+                    "5. M-Pastureland", "5a. w/ manure", "6. H-Pastureland", "6a. w/ manure",
+                    "7. Forest", "8. User Defined"],
+        "N": [1.9, 8.1, 2.9, 12.2, 4.4, 18.3, 4., 6., 5., 8., 7., 11., 2.42, 0.],
+        "P": [.30, 2., .40, 3., .50, 4., .3, .7, .5, .9, .6, .8, .21, 0.],
+    })
     nutrients = pd.DataFrame(
         {
             "LANDUSE": utility.LAND_COVERS,
-            "N": [1.0, 2.0, 3.0, 4.0, 5.0],
-            "P": [0.1, 0.2, 0.3, 0.4, 0.5],
+            "N": [1.5, 1.44, 1.44, .11, 0.],
+            "P": [.063, .063, .063, .009, 0.],
         }
     )
     curve_numbers = pd.DataFrame(
@@ -100,6 +116,11 @@ def _write_synthetic_workbook(path: Path) -> None:
         curve_numbers.to_excel(
             writer, sheet_name="6. Reference Runoff Curve", index=False
         )
+        animals.iloc[::-1].to_excel(writer, sheet_name="2. Agricultural Animals", index=False)
+        pd.DataFrame([{"BEEF_CATTLE": 1000, "HOG": 200}]).to_excel(
+            writer, sheet_name="Animal Weight", index=False
+        )
+        surface.iloc[::-1].to_excel(writer, sheet_name="7. Nutrient Concentration", index=False)
         nutrients.to_excel(writer, sheet_name="7a. Nutrient Concentration", index=False)
         infiltration.to_excel(writer, sheet_name="Soil Infiltration", index=False)
 
@@ -164,7 +185,7 @@ def test_workbook_reads_after_geospatial_io_exit_cleanly(
             tables, hydrology = utility.workbook_tables(
                 workbook, {"123456789001", "123456789002"}, export=export)
             assert len(export) == len(hucs) == 2
-            assert len(tables["surface_concentration"]) == 30
+            assert len(tables["surface_concentration"]) == 26
             assert len(hydrology["cn"]) == 16
         assert "openpyxl" not in sys.modules
         assert "lxml.etree" not in sys.modules
@@ -276,9 +297,19 @@ def test_workbook_numeric_tables_and_reconstruction(caplog, synthetic_inputs):
     crop = tables["r"].query("huc_id == @HUC_A and land_cover == 'cropland'")
     assert crop.iloc[0]["value"] == 150
     assert "urban" not in set(tables["r"]["land_cover"])
-    assert len(tables["surface_concentration"]) == 30
+    assert len(tables["surface_concentration"]) == 26
     assert len(tables["subsurface_concentration"]) == 20
-    assert set(tables["subsurface_concentration"]["value"]) == {0}
+    runoff = tables["surface_concentration"].set_index(["huc_id", "land_cover", "pollutant"])
+    groundwater = tables["subsurface_concentration"].set_index(["huc_id", "land_cover", "pollutant"])
+    # Both boundaries are inclusive. The references are deliberately in reverse order.
+    assert runoff.at[(HUC_A, "cropland", "TN"), "value"] == 1.9
+    assert runoff.at[(HUC_B, "cropland", "TN"), "value"] == 4.4
+    assert runoff.at[(HUC_B, "pastureland", "TN"), "value"] == 7.
+    assert groundwater.at[(HUC_A, "cropland", "TN"), "value"] == 1.44
+    assert groundwater.at[(HUC_B, "cropland", "TP"), "value"] == .063
+    assert groundwater.at[(HUC_A, "urban", "TN"), "value"] == 1.5
+    assert (HUC_A, "urban", "TN") not in runoff.index
+    assert "Urban surface TN/TP" in caplog.text
     tss = tables["surface_concentration"].query("pollutant == 'TSS'")
     assert len(tss) == 2 * len(utility.LAND_COVERS)
     assert set(zip(tss["huc_id"], tss["land_cover"])) == {
@@ -943,7 +974,7 @@ def test_offline_end_to_end_preserves_existing_overrides(
         ).fetchone() == (None, .82, .03, "existing user override")
         assert con.execute("SELECT count(*) FROM parcel_huc").fetchone() == (2,)
     with sqlite3.connect(forcing) as con:
-        assert con.execute("SELECT count(*) FROM input_surface_concentration").fetchone() == (30,)
+        assert con.execute("SELECT count(*) FROM input_surface_concentration").fetchone() == (26,)
         assert con.execute("SELECT COUNT(*) FROM input_hsg").fetchone() == (2,)
         for table_name, field, expected_values in (
             ("input_sediment_n_pct", "SOIL_N_CONC", (0.08, 0.09)),

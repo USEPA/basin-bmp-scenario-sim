@@ -253,22 +253,67 @@ counts. Class summaries and rainfall consistency checks are always logged.
 Both workbook utilities read Excel with `calamine`, installed through the
 repository dependencies. No `OPENPYXL_LXML` setting is required.
 
+### Workbook nutrient chemistry
+
+The importer uses the [EPA PLET guide](https://www.epa.gov/system/files/documents/2024-10/user-guide-oct-24-update_final_508-full.pdf)
+and the labels in the exported reference tables. Concentrations are in mg/L.
+Explicit parcel inputs override matching HUC values. Review inherited defaults
+for any uncovered combinations.
+
+| Source | Use |
+|---|---|
+| Table 7 | Surface TN and TP for cropland, pastureland, forest and user-defined land |
+| Table 7a | Shallow groundwater TN and TP by land cover, excluding the separate feedlot source |
+| Table 4 | Sediment N and P as percentages. A value of 0.08 remains 0.08 percent until divided by 100 in the load calculation. |
+
+Table 2 animal counts and the Animal Weight reference supply live pounds per
+watershed. Swine use the HOG weight. Positive counts require positive weights,
+including a matching column for any populated young-animal cohort. Table 7
+classifies up to 1,500 lb/acre as low density and 2,500 lb/acre or more as
+high. Other densities fall in the middle class.
+
+The guide describes livestock density without specifying a unique acreage
+denominator. By default, the importer checks both Table 1 cropland plus
+pastureland acres and total watershed acres. If these yield different classes
+or a required area is zero for a populated HUC, choose an appropriate basis
+with `--density-area agricultural` or `--density-area watershed`. The chosen
+basis must have positive area. The row notes record the class and acreage
+information. The supplied East Fork export gives the low class either way.
+
+When both manure-month fields are zero, Table 7 supplies the unmanured
+background. If any retained HUC has positive months, select one source.
+
+- Use `--manure-source external` when the AFO module or another calculation
+  supplies manure. Table 7 then contributes the unmanured background.
+- Use `--manure-source workbook` for the Appendix C Equation 15 blend.
+  For each agricultural land cover, the manure fraction is its reported
+  months divided by 12. Interpolate the two surface concentrations with
+  this fraction. Groundwater chemistry stays unchanged.
+
+To avoid counting manure twice, a positive `plet_manure_months` on an effective
+surface TN or TP input conflicts with separate manure application on the same
+receiving field. For sampled allocation this check covers potential agricultural
+receivers before the first draw. Keep this metadata when editing generated
+concentrations. Review older or manually supplied rows without this marker.
+
 ### Workbook assumptions to review
 
-The workbook supplies HUC climate, HSG, land-cover RUSLE factors, TN/TP surface
-concentrations, and curve-number/infiltration lookups. The utility sets
-subsurface TN/TP concentrations to zero. Sheet `4. Nutrient and E.Coli Content`
-provides `SOIL_N_CONC` and `SOIL_P_CONC` as sediment percentages. For example,
-`0.08` remains 0.08 percent and is divided by 100 in the sediment nutrient
-equation. Animal, BOD, E. coli and BMP sheets are outside the utility's scope.
+Table 7 has no urban surface TN or TP row. The converter leaves these keys
+out and warns. Supply urban runoff inputs and inspect any parcel or domain
+defaults before modeling urban parcels. The raw urban groundwater concentration
+requires appropriate pervious-area hydrology. The separate urban category
+concentrations, including TSS, require a category-specific runoff calculation
+outside this importer. The utility still generates labeled zero surface TSS
+placeholders for all land covers. Complete RUSLE factors take precedence over
+TSS concentration. Check inherited urban factors. Zero-valued user-defined
+curve numbers are omitted and require positive replacements when used.
 
-The workbook provides neither TSS concentration nor urban RUSLE factors. The
-utility writes zero surface TSS placeholders for every retained HUC12 and PLET
-land cover, marks them `PLACEHOLDER` and warns. Replace them or supply overrides
-before relying on TSS results. Complete resolved RUSLE factors cause TSS to use
-sediment instead of concentration, but urban factors are never synthesized.
-Zero-valued `User Defined` curve numbers are undefined and omitted with a
-warning. Supply positive values before using that class.
+Existing GeoPackages do not change when this utility changes. Rebuild HUC
+inputs from the original workbook, then pass those fixed outputs explicitly
+to `utils/create_plet_vary_inputs.py` with `--parcel-source` and `--huc12-source`.
+For both nutrient pathways, a positive fixed concentration becomes the
+stochastic median. Fixed zeros remain zero. Recheck affected runs before
+using their results.
 
 Raw rainfall correction factors `Rcor` and `RDcor` are absent. The utility
 searches 0.001-spaced `Rcor` values from 0.840 to 0.900 and `RDcor` values from
