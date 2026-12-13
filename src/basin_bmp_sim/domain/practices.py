@@ -5,6 +5,7 @@ An unlisted code defaults to a full-host (infield) physical design.
 """
 from __future__ import annotations
 from dataclasses import dataclass
+import re
 from typing import TYPE_CHECKING
 
 from basin_bmp_sim.common.columns import COL_CPS
@@ -22,7 +23,9 @@ class PracticeDefinition:
     design_family: str
 
 
+CPS_FILTER_STRIP = 393
 CPS_GRASSED_WATERWAY = 412
+GRASSED_CODES = frozenset({CPS_GRASSED_WATERWAY, CPS_FILTER_STRIP})
 CPS_CONSTRUCTED_WETLAND = 656
 
 # Labels used in reports and selection logs.
@@ -30,20 +33,22 @@ BMP_CPS_NAME_MAP = {
     313: "Waste Storage Facility",
     329: "Residue Management (No-Till)",
     340: "Cover Crop",
-    412: "Grassed Waterway",
+    CPS_FILTER_STRIP: "Filter Strip",
+    CPS_GRASSED_WATERWAY: "Grassed Waterway",
     590: "Nutrient Management",
     656: "Constructed Wetland",
 }
 
 CONSTRUCTED_WETLAND = PracticeDefinition(CPS_CONSTRUCTED_WETLAND, "Constructed wetland", "wetland")
 WETLAND_RESTORATION = PracticeDefinition(657, "Wetland restoration", "wetland")
+FILTER_STRIP = PracticeDefinition(CPS_FILTER_STRIP, "Filter strip", "grassed")
 GRASSED_WATERWAY = PracticeDefinition(CPS_GRASSED_WATERWAY, "Grassed waterway", "grassed")
 COVER_CROP = PracticeDefinition(340, "Cover crop", "infield")
 NO_TILL = PracticeDefinition(329, "No till", "infield")
 NUTRIENT_MANAGEMENT = PracticeDefinition(590, "Nutrient management", "infield")
 
 PRACTICES = {p.cps: p for p in (
-    CONSTRUCTED_WETLAND, WETLAND_RESTORATION, GRASSED_WATERWAY,
+    CONSTRUCTED_WETLAND, WETLAND_RESTORATION, GRASSED_WATERWAY, FILTER_STRIP,
     COVER_CROP, NO_TILL, NUTRIENT_MANAGEMENT,
 )}
 
@@ -97,6 +102,36 @@ def design_family(cps: int) -> str:
         The physical design family assigned to a practice.
     """
     return resolve_practice(cps).design_family
+
+
+def validate_grassed_labels(table: pd.DataFrame, label: str) -> None:
+    """Reject explicitly conflicting practice identities in active input rows.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Selected cost or response rows with normalized CPS and column names.
+    label : str
+        Input table for error messages.
+
+    Notes
+    -----
+    Labels are optional. Check only recognized conflicts. A name alone
+    cannot establish an alternative practice code or validate its rates.
+    """
+    for column in ("name", "bmp name", "bmp_name", "cps_name"):
+        if column not in table:
+            continue
+        for index, row in table.loc[table[COL_CPS].isin(GRASSED_CODES), [COL_CPS, column]].iterrows():
+            code = int(row[COL_CPS])
+            name = re.sub("[^a-z0-9]+", " ", str(row[column]).lower()).strip()
+            conflicts = (("filter strip", "grass buffer", "buffer grass", "vegetative filter strip")
+                         if code == CPS_GRASSED_WATERWAY else ("grassed waterway", "grass waterway"))
+            if any(name == term or name.startswith(term + " ") for term in conflicts):
+                raise ValueError(
+                    f"{label} row {index}: {row[column]!r} conflicts with CPS {code} "
+                    f"({practice_report_name(code)}). Verify practice-specific inputs."
+                )
 
 
 def normalize_cps_column(df: pd.DataFrame, label: str) -> pd.DataFrame:

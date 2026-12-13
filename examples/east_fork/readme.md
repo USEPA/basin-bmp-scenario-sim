@@ -2,6 +2,8 @@
 
 Use the deterministic statistical study to check installation and compare two cover crop strategies. Use the stochastic statistical study to explore how placement, cost and pollutant response affect the chance of meeting a nitrogen-reduction target. Two smaller studies exercise the PLET/RUSLE formulation on the same watershed.
 
+The two PLET/RUSLE configurations exclude CPS 412. The earlier 35 ft grass buffer efficiencies described overland flow, while the CPS 412 costs described waterway construction. The [original buffer fractions and ranges](plet_rusle/reference/grass_buffer_efficiencies.csv) remain available for review without a CPS assignment. To model either practice, supply matching design assumptions, eligibility, costs and removal rates. See [practice definitions and evidence](../../docs/bundled_models/bmp_simulation.md#grassed-waterways-and-filter-strips).
+
 ## Uncertainty-informed water-quality planning tutorial
 
 **Start with the six-evaluation smoke study.** From the repository root, install the model and plotting dependencies with `python -m pip install -e ".[annual]"`. Choose a fresh output directory and run these two commands.

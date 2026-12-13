@@ -6,6 +6,7 @@ appropriate for the requested analysis mode.
 """
 from collections import Counter, defaultdict
 
+from basin_bmp_sim.common.money import inventory_cost_usd, rounded_usd, usd_cents
 from basin_bmp_sim.analysis.evaluation_summaries import statistics, summarize_inventory_attributes
 from basin_bmp_sim.analysis.objectives import metric_value, signed_benefit, target_attained
 from basin_bmp_sim.common.validation import finite
@@ -144,9 +145,10 @@ def update_decisions(state, row, targets, budget, effectiveness, add_ratio):
         _count(state.setdefault('targets', {}), name, int(hit))
     if hits:
         _count(state, 'all_targets', int(all(hits.values())))
+    if budget is not None or effectiveness is not None:
+        cost = inventory_cost_usd(row)
     if budget is not None:
-        cost = row['total_cost_usd']
-        within = None if cost is None else cost <= budget
+        within = None if cost is None else usd_cents(cost) <= usd_cents(budget)
         _count(state, 'budget_yes', int(within is True))
         _count(state, 'budget_unknown', int(within is None))
         for name, hit in hits.items():
@@ -158,7 +160,6 @@ def update_decisions(state, row, targets, budget, effectiveness, add_ratio):
             _count(state, 'joint_all_unknown', int(all(hits.values()) and within is None))
     if effectiveness is not None:
         benefit = signed_benefit(metric_value(row, effectiveness), effectiveness)
-        cost = row['total_cost_usd']
         e = state.setdefault('effectiveness', {'positive': 0, 'nonpositive': 0, 'unknown': 0, 'ratios': []})
         e['positive'] += int(benefit > 0)
         e['nonpositive'] += int(benefit <= 0)
@@ -213,7 +214,7 @@ def decision_report(state, targets, budget, effectiveness, ratio_statistics=None
     if targets:
         result['all_targets'] = bounds(state['all_targets'])
     if budget is not None:
-        result.update(budget_usd=budget, within_budget=bounds(state['budget_yes'], state['budget_unknown']),
+        result.update(budget_usd=rounded_usd(budget), within_budget=bounds(state['budget_yes'], state['budget_unknown']),
                       joint_budget_targets={name: bounds(*pair) for name, pair in state.get('joint', {}).items()})
         if targets:
             result['joint_budget_all_targets'] = bounds(state['joint_all_yes'], state['joint_all_unknown'])

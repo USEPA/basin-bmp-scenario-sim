@@ -1,14 +1,15 @@
 """Model-independent physical BMP placement designs.
 
-The existing wetland and grassed-waterway design heuristics are retained
-exactly. No water-quality state is consulted here. Only geometry, upstream
-connectivity, configuration, and the supplied stochastic sampler are used.
+Physical geometry, connectivity, configuration and the supplied stochastic
+sampler determine the installation footprint and contributing area.
 """
 from __future__ import annotations
 
 from basin_bmp_sim.domain.placement import (
     BMPDesign,
     OUTPUT_BUFFER_AREA,
+    OUTPUT_CONTRIBUTING_AREA,
+    OUTPUT_WIDTH,
     OUTPUT_CATCHMENT_RATIO,
     OUTPUT_IMPACTED_PIDS,
     OUTPUT_LINEAR_LENGTH,
@@ -17,6 +18,7 @@ from basin_bmp_sim.domain.placement import (
 )
 from typing import Any
 
+from basin_bmp_sim.domain.inventory import validate_grassed_footprint
 from basin_bmp_sim.domain.practices import design_family
 from basin_bmp_sim.common.units import FT_TO_M
 from basin_bmp_sim.config.keys import CFG_BUFFER_DEPTH_FT, CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS
@@ -137,13 +139,15 @@ def sample_bmp_design(ctx: Any, parcel_idx: int, cps: int, *, family: str | None
             perim_frac = ctx._sample_from_stats(stats=frac_stats, kind=None)
         length_m = perim_m * perim_frac
         ctx.logger.verbose(
-            f"grassed buffer length={length_m:.2f} m from fraction={perim_frac:.2f} of perimeter={perim_m:.2f} m"
+            f"grassed practice length={length_m:.2f} m from fraction={perim_frac:.2f} of perimeter={perim_m:.2f} m"
         )
         depth_ft = float(ctx.cfg[CFG_BUFFER_DEPTH_FT])
         depth_m = depth_ft * FT_TO_M
         area_ha = (length_m * depth_m) / 10000.0
+        validate_grassed_footprint(ctx.parcel_ids[parcel_idx], length_m, area_ha, area_ha,
+                                   area_field_ha, perim_m)
         ctx.logger.verbose(
-            f"grassed buffer depth={depth_ft:.2f} ft ({depth_m:.2f} m), area={area_ha:.4f} ha"
+            f"grassed practice width={depth_ft:.2f} ft ({depth_m:.2f} m), area={area_ha:.4f} ha"
         )
         if deterministic:
             fraction = 0.25
@@ -153,7 +157,9 @@ def sample_bmp_design(ctx: Any, parcel_idx: int, cps: int, *, family: str | None
         return BMPDesign(
             family="grassed",
             metadata=((OUTPUT_LINEAR_LENGTH, float(length_m)),
+                      (OUTPUT_WIDTH, depth_m),
                       (OUTPUT_BUFFER_AREA, float(area_ha)),
+                      (OUTPUT_CONTRIBUTING_AREA, area_field_ha * float(fraction)),
                       (OUTPUT_PORTION_TREATED, float(fraction))),
             treated=((int(parcel_idx), float(fraction)),),
             cost_quantity_ha=float(area_ha),

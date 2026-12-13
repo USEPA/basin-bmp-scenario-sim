@@ -1,4 +1,4 @@
-"""Apply pathway-specific pollutant reductions from grassed waterways."""
+"""Apply partial-area responses for grassed waterways and filter strips."""
 from __future__ import annotations
 
 from typing import Any, Dict, Sequence
@@ -9,7 +9,9 @@ from basin_bmp_sim.science.bmp_response.pathway_efficiency import (
     _active_pathways, _apply_pathway_reduction, _get_current_total_load_rate, _get_pathway_load_rates,
 )
 from basin_bmp_sim.common.logging import log_scope
-from basin_bmp_sim.domain.placement import BMPDesign
+from basin_bmp_sim.domain.placement import (
+    BMPDesign, OUTPUT_BUFFER_AREA, OUTPUT_CONTRIBUTING_AREA, OUTPUT_LINEAR_LENGTH, OUTPUT_WIDTH,
+)
 from basin_bmp_sim.science.bmp_response.records import OUTPUT_REMOVED, OUTPUT_TREATED
 from basin_bmp_sim.science.annual.state import AnnualResponseState
 
@@ -26,9 +28,9 @@ def _simulate_grassed(
     response_state: AnnualResponseState,
     targets_feedlot: bool = False,
 ) -> None:
-    """Apply a grassed buffer BMP to the selected parcel.
+    """Apply a grassed waterway or filter strip to the selected parcel.
 
-    Use the treated area fraction in the supplied grassed-waterway design to
+    Use the treated area fraction in the supplied grassed design to
     compute the treated and removed pollutant loads for the parcel.
 
     Parameters
@@ -50,7 +52,7 @@ def _simulate_grassed(
         Per-pollutant vectors of treated and signed removed annual mass,
         in kg/yr, updated in place.
     design : BMPDesign
-        Waterway geometry and treated area fraction for this placement.
+        Grassed practice geometry and treated area fraction for this placement.
     response_state : AnnualResponseState
         Mutable response state for the current realization, including pathway
         loads and AFO accounting.
@@ -68,12 +70,16 @@ def _simulate_grassed(
         self.logger.verbose("calling simulate_grassed")
 
         if design is None:
-            raise ValueError("Grassed-waterway response requires a physical design")
+            raise ValueError("Grassed response requires a physical design")
         if design.family != "grassed":
-            raise ValueError(f"Expected grassed-waterway design, got {design.family!r}")
+            raise ValueError(f"Expected grassed design, got {design.family!r}")
         bmp_rec.update(design.record_fields())
         treated_area_fraction = design.treated[0][1]
         parcel_area_ha = float(self.inputs.parcel_area_ha[parcel_idx])
+        # Populate the equivalent diagnostics for earlier saved inventories
+        # without changing their physical records or redrawing the design.
+        bmp_rec[OUTPUT_CONTRIBUTING_AREA] = parcel_area_ha * treated_area_fraction
+        bmp_rec.setdefault(OUTPUT_WIDTH, bmp_rec[OUTPUT_BUFFER_AREA] * 10000. / bmp_rec[OUTPUT_LINEAR_LENGTH])
         for pol_idx, pollutant in enumerate(self.inputs.pollutants):
             load_rate = float(load_rates[parcel_idx, pol_idx])
             pathway_load_rates_by_name = _get_pathway_load_rates(

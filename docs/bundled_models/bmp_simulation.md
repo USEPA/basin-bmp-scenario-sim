@@ -23,8 +23,8 @@ PLET requires correctly labeled `surface` efficiencies. Missing or unusable
 correctly labeled `subsurface` efficiencies become zero and are logged.
 
 Treated fractions follow the practice's physical geometry and contributing
-area. In-field practices, grassed waterways and wetlands therefore need not
-act on the same fraction of a parcel's load. The inventory explicitly records
+area. In-field practices, grassed practices and wetlands can
+act on different fractions of a parcel's load. The inventory explicitly records
 their dimensions and treated fractions. Scientific evaluation validates those
 meanings and uses them without new physical design draws.
 
@@ -32,6 +32,35 @@ Optional failure uses a placement-level draw. For example,
 `bmp_fail_rate: 0.25` gives each placement a 25% failure probability, and
 `bmp_fail_reduction: 0.25` makes a failed BMP retain 25% of its sampled
 efficiency. The multiplier applies to all pathways for that placement.
+
+## Grassed waterways and filter strips
+
+[NRCS CPS 412](https://www.nrcs.usda.gov/sites/default/files/2022-09/Grassed_Waterway_412_CPS_9_2020.pdf)
+describes a vegetated channel conveying concentrated flow.
+[NRCS CPS 393](https://www.nrcs.usda.gov/publications/nhcp-notice-179/393-cps-filter-strip-2026.pdf)
+describes a filter strip treating overland flow. The annual models use a
+simplified partial-area pathway response for both, keyed to each practice's
+own efficiency rows. The [physical design](../standalone_generation.md)
+records the installed footprint for area-based pricing and the contributing
+area for load treatment. Neither calculation establishes hydraulic suitability.
+Check local flow paths, width, eligibility and evidence for the chosen rates.
+Active cost and efficiency tables reject recognized conflicting practice
+names. A missing or unrecognized label still requires manual review.
+
+The [EPA PLET definitions](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P101CRC5.TXT)
+describe a grass buffer at least 35 feet wide intercepting overland flow.
+[Table 4 of this EPA-hosted watershed plan](https://www.epa.gov/system/files/documents/2024-07/ppbn_wbp-june-2024.pdf#page=76)
+lists STEPL defaults of 34% N, 44% P and 53% sediment removal for that buffer.
+These values match the East Fork surface fractions. The table does not
+establish local performance, stochastic ranges or a specific NRCS installation.
+
+The East Fork cost tables describe waterway grading and vegetation in USD/ha.
+The [Ohio FY 2025 NRCS scenarios](https://www.nrcs.usda.gov/sites/default/files/2024-11/fy25-oh-scenarios.pdf#page=564)
+price waterway scenarios per acre. Divide USD/acre by 0.40468564224 to obtain
+USD/ha. The example's component rates are illustrative assumptions. They
+do not establish the cost of a filter strip. The PLET examples therefore keep
+the [buffer inputs](../../examples/east_fork/plet_rusle/reference/grass_buffer_efficiencies.csv)
+outside the active practice list, with no replacement CPS assignment.
 
 ## Serial stacking
 

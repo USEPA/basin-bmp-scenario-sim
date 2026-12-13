@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from basin_bmp_sim.common.money import inventory_cost_usd
 from basin_bmp_sim.common.io import decode_yaml
 from basin_bmp_sim.common.json_io import decode_json
 from basin_bmp_sim.common.provenance import (
@@ -331,6 +332,7 @@ def _stream_record_digests(database, physical, experiment) -> dict[int, str]:
     outer = integer(experiment['parameter_sets'], 'source parameter_sets', 1) if experiment else 1
     replicates = integer(experiment['replicates'], 'source replicates', 1) if experiment else 1
     counts, digests, previous = {identifier: 0 for identifier in physical}, {}, None
+    previous_cost = None
     for identifier, parameter_set, replicate, payload in database.execute(
         'SELECT e.inventory_id,e.parameter_set_id,e.replicate_id,e.payload FROM evaluations e '
         'JOIN inventories i ON i.inventory_id=e.inventory_id '
@@ -345,8 +347,9 @@ def _stream_record_digests(database, physical, experiment) -> dict[int, str]:
                 or isinstance(row['total_cost_usd'], bool)
                 or any(row.get(key) != inventory[value] for key, value in (
                     ('realization_id', 'realization_id'), ('inventory_seed', 'seed'),
-                    ('bmp_count', 'bmp_count'), ('total_cost_usd', 'total_cost_usd'),
+                    ('bmp_count', 'bmp_count'),
                 ))
+                or row['total_cost_usd'] not in (inventory['total_cost_usd'], inventory['booked_usd'])
                 or (experiment is not None and not {'parameter_set_id', 'replicate_id'} <= row.keys())
                 or (experiment is None and {'parameter_set_id', 'replicate_id'} & row.keys())
                 or integer(row.get('parameter_set_id', 1), 'source record parameter_set_id', 1, outer) != parameter_set
@@ -356,7 +359,9 @@ def _stream_record_digests(database, physical, experiment) -> dict[int, str]:
                       integer(replicate, 'source replicate_id', 1, replicates))
         if previous is not None and coordinate <= previous:
             raise ValueError('Retained evaluation contains duplicate experiment coordinates')
-        previous = coordinate
+        if previous is not None and identifier == previous[0] and previous_cost != row['total_cost_usd']:
+            raise ValueError('Retained evaluation cost changed across replicates of one inventory')
+        previous, previous_cost = coordinate, row['total_cost_usd']
         counts[identifier] += 1
         digest = _digest(row.get('inventory_sha256'), 'inventory_sha256')
         if identifier in digests and digests[identifier] != digest:
@@ -469,6 +474,7 @@ def _read_inventory_source(root, completed=None):
             inventory = decode_json(payload)
             _validate_physical_identity(inventory, identifier, landscape, domain)
             physical[identifier] = {key: inventory[key] for key in ('realization_id', 'seed', 'bmp_count', 'total_cost_usd')}
+            physical[identifier]['booked_usd'] = inventory_cost_usd(inventory)
             payload_digests[identifier] = sha256(payload.encode('utf-8')).hexdigest()
         ids = tuple(physical)
         if set(ids) != expected:

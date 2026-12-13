@@ -87,7 +87,7 @@ def test_grassed_cost_uses_realized_length_and_width():
     ], cps=412)
     length_m = 0.25 * 1000
     area_ha = length_m * (35 * 0.3048) / 10000
-    assert inventory['total_cost_usd'] == pytest.approx(10 * length_m + 100 * area_ha)
+    assert inventory['total_cost_usd'] == 2526.67
     assert inventory['placements'][0]['design']['cost_quantity_ha'] == pytest.approx(area_ha)
 
 

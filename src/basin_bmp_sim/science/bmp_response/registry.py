@@ -62,7 +62,7 @@ def _plet_grassed(
     ctx, parcel_idx, efficiencies, loads, record, mass_rates, design,
     *, response_state: AnnualResponseState, targets_feedlot: bool = False,
 ):
-    """Apply the registered grassed-waterway response to the current pathway state.
+    """Apply the registered grassed practice response to the current pathway state.
 
     Parameters
     ----------

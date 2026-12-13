@@ -5,10 +5,13 @@ import json
 import math
 import re
 
+from basin_bmp_sim.common.money import usd_cents
 from basin_bmp_sim.common.validation import fields, finite, integer, list_value, text
 from basin_bmp_sim.domain.parcel_graph import iter_full_upstream_by_distance
 from basin_bmp_sim.domain.placement import (
     OUTPUT_BUFFER_AREA,
+    OUTPUT_CONTRIBUTING_AREA,
+    OUTPUT_WIDTH,
     OUTPUT_CATCHMENT_RATIO,
     OUTPUT_IMPACTED_PIDS,
     OUTPUT_LINEAR_LENGTH,
@@ -83,9 +86,19 @@ def validate_inventory(inventory: dict) -> None:
     if any(cost is None for cost in costs):
         if total is not None:
             raise ValueError("Inventory with unknown placement costs must have unknown total cost")
-    elif total is None or not math.isclose(finite(total, "total_cost_usd", nonnegative=True),
-                                          sum(costs), rel_tol=1e-12, abs_tol=1e-9):
-        raise ValueError("Inventory total cost does not match placements")
+    else:
+        booked = sum(usd_cents(cost) for cost in costs)
+        if total is None:
+            raise ValueError("Inventory total cost does not match placements")
+        declared = finite(total, "total_cost_usd", nonnegative=True)
+        if usd_cents(declared) != booked:
+            # Older generators used repeated float additions. Python's
+            # built-in sum can differ from that saved sequence on 3.12+.
+            legacy = 0.
+            for cost in costs:
+                legacy += cost
+            if declared != legacy and not math.isclose(declared, sum(costs), rel_tol=0., abs_tol=1e-9):
+                raise ValueError("Inventory total cost does not match placements")
     # Reject non-JSON metadata and nonfinite quantities before invoking a model.
     try:
         json.dumps(inventory, allow_nan=False)
@@ -139,13 +152,24 @@ def validate_builtin_design(host_pid, design):
         if len(treated) != 1 or treated[0]["fraction"] != 1 or quantity <= 0:
             raise ValueError("Infield design requires positive host area and full host treatment")
     elif family == "grassed":
-        fields(meta, {OUTPUT_LINEAR_LENGTH, OUTPUT_BUFFER_AREA, OUTPUT_PORTION_TREATED}, set(), "grassed metadata")
+        fields(meta, {OUTPUT_LINEAR_LENGTH, OUTPUT_BUFFER_AREA, OUTPUT_PORTION_TREATED},
+               {OUTPUT_WIDTH, OUTPUT_CONTRIBUTING_AREA}, "grassed metadata")
         length = finite(meta[OUTPUT_LINEAR_LENGTH], "buffer length", nonnegative=True)
         area = finite(meta[OUTPUT_BUFFER_AREA], "buffer area", nonnegative=True)
         fraction = finite(meta[OUTPUT_PORTION_TREATED], "portion treated", nonnegative=True)
         if (length <= 0 or area <= 0 or quantity <= 0 or len(treated) != 1
-                or not agrees(fraction, treated[0]["fraction"]) or not agrees(quantity, area)):
+                or not agrees(fraction, treated[0]["fraction"])
+                or not math.isclose(quantity, area, rel_tol=1e-10)):
             raise ValueError("Grassed design requires positive length and area and consistent treatment fraction and cost quantity")
+        # Version 1 designs can omit width and contributing area. Validate
+        # the explicit values when present, including on imported designs.
+        if OUTPUT_WIDTH in meta:
+            width = finite(meta[OUTPUT_WIDTH], OUTPUT_WIDTH, nonnegative=True)
+            if not math.isclose(length * width / 10000., area, rel_tol=1e-10):
+                raise ValueError("Grassed footprint must equal length times width in hectares")
+        if OUTPUT_CONTRIBUTING_AREA in meta:
+            if finite(meta[OUTPUT_CONTRIBUTING_AREA], OUTPUT_CONTRIBUTING_AREA, nonnegative=True) <= 0:
+                raise ValueError("Grassed contributing area must be positive")
     else:
         fields(meta, {OUTPUT_WETLAND_AREA, OUTPUT_CATCHMENT_RATIO, OUTPUT_IMPACTED_PIDS}, set(), "wetland metadata")
         area = finite(meta[OUTPUT_WETLAND_AREA], "wetland area", nonnegative=True)
@@ -154,6 +178,41 @@ def validate_builtin_design(host_pid, design):
         if (area <= 0 or quantity <= 0 or not agrees(area, quantity)
                 or meta[OUTPUT_IMPACTED_PIDS] != (",".join(ids) if len(ids) > 1 else "")):
             raise ValueError("Wetland design area, cost quantity or impacted parcels are inconsistent")
+
+
+def validate_grassed_footprint(pid, length_m, footprint_ha, quantity_ha, area_ha, perimeter_m):
+    """Check necessary host limits before pricing or using a grassed design.
+
+    Parameters
+    ----------
+    pid : str
+        Host parcel identifier.
+    length_m : float
+        Proposed length along the parcel, in metres.
+    footprint_ha : float
+        Physical installation area in hectares.
+    quantity_ha : float
+        Area used to price the installation, in hectares.
+    area_ha : float
+        Total host area in hectares, independent of the contributing fraction.
+    perimeter_m : float
+        Host perimeter in metres.
+    """
+    if not all(math.isfinite(x) and x > 0 for x in (length_m, footprint_ha, quantity_ha)):
+        raise ValueError(f"Grassed design on parcel {pid} requires positive finite dimensions")
+    if length_m > perimeter_m + 4 * math.ulp(perimeter_m):
+        raise ValueError(f"Grassed inventory geometry exceeds host perimeter on parcel {pid}")
+    if max(footprint_ha, quantity_ha) > area_ha + 4 * math.ulp(area_ha):
+        raise ValueError(
+            f"Grassed footprint or cost quantity exceeds host area on parcel {pid}: "
+            f"footprint {footprint_ha * 10000:g} m², cost area {quantity_ha * 10000:g} m², "
+            f"host {area_ha * 10000:g} m². Revise the design or parcel eligibility."
+        )
+    if not math.isclose(footprint_ha, quantity_ha, rel_tol=1e-10):
+        raise ValueError("Grassed cost quantity must match the installed footprint")
+    # A straight cross-section cannot span more than half the perimeter.
+    if footprint_ha * 10000. / length_m > perimeter_m / 2 + 4 * math.ulp(perimeter_m):
+        raise ValueError(f"Grassed width exceeds half the host perimeter on parcel {pid}")
 
 
 def validate_design_dimensions(family, meta, quantity, host, treated, ids, areas, perimeters, upstream):
@@ -206,8 +265,14 @@ def validate_design_dimensions(family, meta, quantity, host, treated, ids, areas
         if not agrees(quantity, area):
             raise ValueError("Infield inventory must treat the entire host area")
     elif family == "grassed":
-        if float(meta[OUTPUT_LINEAR_LENGTH]) > float(perimeters[host]) + 1e-9:
-            raise ValueError("Grassed inventory geometry exceeds host perimeter")
+        validate_grassed_footprint(
+            ids[host], float(meta[OUTPUT_LINEAR_LENGTH]), float(meta[OUTPUT_BUFFER_AREA]),
+            float(quantity), area, float(perimeters[host]),
+        )
+        if OUTPUT_CONTRIBUTING_AREA in meta and not math.isclose(
+            meta[OUTPUT_CONTRIBUTING_AREA], area * treated[0][1], rel_tol=1e-10,
+        ):
+            raise ValueError("Grassed contributing area must match host area times the treated fraction")
     elif family == "wetland":
         wet_area = float(meta[OUTPUT_WETLAND_AREA])
         ratio = float(meta[OUTPUT_CATCHMENT_RATIO])

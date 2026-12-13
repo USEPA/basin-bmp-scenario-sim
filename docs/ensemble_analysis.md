@@ -102,6 +102,10 @@ The [Python record iterators](study_execution.md#read-saved-results-from-python)
 
 ## Response distributions and target attainment
 
+Use recorded scenario values for saved placement steps and the actual evaluated endpoint for the complete inventory. An attributed intermediate response without a saved state is reconstructed from the baseline and accumulated changes. This distinction matters when subtracting and adding a baseline could change a value at a boundary.
+
+Inclusive scientific targets and percentage grids allow roundoff of up to four units in the last place of the binary64 threshold, measured in the target's own units. Zero thresholds remain exact. For example, a change from 100 to 71 meets both a 29-unit reduction and a 29% reduction. This allowance applies only to target attainment. It leaves reported values, budget comparisons, objective ordering and dominance unchanged.
+
 For each metric/location, record analysis reports count, mean, sample standard deviation and exact empirical 5th, 50th and 95th percentiles for `scenario` and, where paired, `baseline` and `change`. Change is **scenario minus baseline**. Aggregating spatial values requires a meaningful scientific rule; matching numeric units alone is insufficient.
 
 Targets declare metric, location, quantity, inclusive `<=` or `>=`, and a threshold in the metric's units. Reports include individual targets, their intersection and conditional fractions by parameter set. Fractions describe the configured sample and assumptions. The [finite-grid variance partition](uncertainty_analysis.md#summaries-and-finite-grid-variance-partition) describes variation among inventories, parameter sets, their interaction and within-combination replicates. Shared inputs make evaluations dependent; pooled sample size is not a basis for independent-draw confidence intervals.
@@ -141,6 +145,10 @@ pd.json_normalize(physical['eligible_pairs']).to_csv('practice_frequencies.csv',
 Spatial tables may be disabled; absence does not mean zero implementation. Exact record-analysis quantiles use all retained observations. Check the recorded analysis method and denominators when comparing summaries. See [physical and GIS inputs](standalone_generation.md).
 
 ### Budgets and cost effectiveness
+
+[Placement prices and budgets](standalone_generation.md) use whole cents with half cents rounded up. Compare the sum of booked placements to the inclusive budget. A budget curve uses the last affordable prefix, including any free placements at that cost. Means, ratios and other derived statistics can retain fractional cents.
+
+For older detailed records, verify the original amounts, then round each recorded placement for new calculations. If only an aggregate cost is available, the only recoverable amount is the rounded aggregate. These two results can differ. Published summaries keep their original decisions. For comparisons across versions, regenerate and reevaluate strategies with spending limits because an earlier stop can change the inventory itself.
 
 `decisions` counts scientific evaluation records with equal weight across the complete balanced experiment. `joint_budget_targets` and `joint_budget_all_targets` count evaluations satisfying both the environmental and economic conditions. Unknown costs produce lower bounds from confirmed successes and upper bounds that additionally include otherwise successful outcomes with unknown affordability. These are missing-information bounds, not confidence intervals. Costs and physical counts in `evaluated_implementation` instead count each distinct inventory once.
 

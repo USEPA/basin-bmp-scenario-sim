@@ -1,5 +1,5 @@
 """Report original-order scientific sequences or explicitly attributed BMP paths."""
-from bisect import bisect_right
+from basin_bmp_sim.common.money import cents_usd, rounded_usd, usd_cents
 from basin_bmp_sim.analysis import attributed_response_grids
 from basin_bmp_sim.analysis.objectives import metric_value, target_attained
 from basin_bmp_sim.common.validation import finite
@@ -29,9 +29,14 @@ def trajectory(inventory, row):
     if sequence is not None and len(sequence) != len(inventory['placements']):
         raise ValueError('Scientific sequence must cover every original-order placement')
     costs = [0.]
+    total_cents = 0
     for position, placement in enumerate(inventory['placements']):
         cost = placement['cost_usd']
-        costs.append(None if cost is None or costs[-1] is None else finite(costs[-1] + cost, 'cumulative cost'))
+        if cost is None or costs[-1] is None:
+            costs.append(None)
+        else:
+            total_cents += usd_cents(cost)
+            costs.append(cents_usd(total_cents))
         for name, locations in changes.items():
             for location, curve in locations.items():
                 if sequence is None:
@@ -73,8 +78,11 @@ def update(state, config, inventory, row, targets):
     state['n'] = state.get('n', 0) + 1
     semantics = state.setdefault('semantics_counts', {})
     semantics[path['semantics']] = semantics.get(path['semantics'], 0) + 1
+    costs = path['cost_usd']
+    prefixes = attributed_response_grids.affordable_prefixes(costs, config['budgets_usd'])
     if config.get('response_grids'):
-        attributed_response_grids.update(state.setdefault('response_grids', {}), config, path, row)
+        attributed_response_grids.update(state.setdefault('response_grids', {}), config, path, row,
+                                         prefixes=prefixes)
     sample = state.setdefault('sample', [])
     # Keep the lexicographically earliest IDs regardless of loop order or workers.
     key = lambda p: (p['realization_id'], p['parameter_set_id'], p['replicate_id'])
@@ -85,21 +93,24 @@ def update(state, config, inventory, row, targets):
         sample.sort(key=key)
         del sample[config['sample_size']:]
     counts = state.setdefault('budget_counts', {t['name']: [[0, 0] for _ in config['budgets_usd']] for t in targets})
-    for j, budget in enumerate(config['budgets_usd']):
-        costs = path['cost_usd']
-        # Unknown costs make the affordable prefix uncertain; never treat them as zero.
-        if costs[-1] is None:
+    for j, k in enumerate(prefixes):
+        if k is None:
             for t in targets:
                 counts[t['name']][j][1] += 1
             continue
-        k = bisect_right(costs, budget) - 1
         for t in targets:
             value = path['changes'][t['metric']][t['location']][k]
             if k == len(costs) - 1:
                 # Use the actual final response, avoiding cancellation at inclusive thresholds.
                 value = metric_value(row, t)
             elif t['quantity'] == 'scenario':
-                value += row['values'][t['metric']][t['location']]['baseline']
+                # Recovering a saved scenario by adding its change back to
+                # a large baseline can lose the entire response.
+                sequence = row.get('diagnostics', {}).get('sequence')
+                if sequence is not None and k > 0:
+                    value = sequence[k - 1]['scenario'][t['metric']][t['location']]
+                else:
+                    value += row['values'][t['metric']][t['location']]['baseline']
             counts[t['name']][j][0] += int(target_attained(value, t))
 
 
@@ -137,7 +148,7 @@ def report(state, config, targets):
             'semantics': semantics, 'semantics_counts': counts,
             'interpretation': interpretations[semantics] + ' Budget uses the last affordable prefix.',
             'history': config.get('history', 'sample'), 'n_evaluations': n, 'sample': paths,
-            'n_retained_paths': len(paths), 'budgets_usd': config['budgets_usd'],
+            'n_retained_paths': len(paths), 'budgets_usd': [rounded_usd(b) for b in config['budgets_usd']],
             'targets': targets, **({'response_grids': attributed_response_grids.report(state['response_grids'], config)} if config.get('response_grids') else {}),
             'budget_attainment': {name: [dict(attained=y, unknown=u, fraction_lower=y/n,
                   fraction_upper=(y+u)/n) for y, u in target_counts] for name, target_counts in state['budget_counts'].items()}}

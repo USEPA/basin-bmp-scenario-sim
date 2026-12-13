@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from basin_bmp_sim.common.money import inventory_cost_usd, usd_cents
 from basin_bmp_sim.common.validation import finite
 
 
@@ -107,10 +108,15 @@ def summarize_inventory_attributes(results):
     dict
         BMP-count statistics and known/unknown cost summaries.
     """
-    costs = [r["total_cost_usd"] for r in results if r["total_cost_usd"] is not None]
+    costs = [cost for row in results if (cost := inventory_cost_usd(row)) is not None]
+    summary = statistics(costs) if costs else None
+    if summary:
+        # Distinct placements have cent precision. A mean over inventories
+        # may have sub-cent precision and must agree with the online mean.
+        summary["mean"] = sum(usd_cents(cost) for cost in costs) / (100 * len(costs))
     return {"bmp_count": statistics([r["bmp_count"] for r in results]),
             "total_cost_usd": {"known": len(costs), "unknown": len(results) - len(costs),
-                               "known_cost_statistics": statistics(costs) if costs else None}}
+                               "known_cost_statistics": summary}}
 
 
 def distribution(values, *, method):

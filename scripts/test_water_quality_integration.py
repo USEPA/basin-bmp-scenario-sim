@@ -328,3 +328,23 @@ def test_east_fork_workbook_urban_parcel_loads(tmp_path, mode):
             np.testing.assert_allclose(state.pathway_load_rates[i, :, 1], groundwater, rtol=1e-10)
     if mode == "deterministic":
         assert areas @ rates[urban, 2] == pytest.approx(86126.73, abs=.01)
+
+
+def test_east_fork_plet_preserves_buffer_evidence_outside_active_practices():
+    """Keep the 35 ft grass buffer values without assigning waterway costs."""
+    import csv
+    import yaml
+
+    root = CONFIG / "plet_rusle"
+    with (root / "reference/grass_buffer_efficiencies.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 12 and all("cps" not in row for row in rows)
+    for mode in ("deterministic", "stochastic"):
+        folder = root / mode
+        assert 412 not in yaml.safe_load((folder / "formulation.yaml").read_text())["cps"]
+        for name in ("field_practice_weights.csv", "bmp_efficiency.csv"):
+            with (folder / name).open() as f:
+                assert all(row["cps"] != "412" for row in csv.DictReader(f))
+        means = {row["pollutant"]: float(row["value"] or row["mean"]) for row in rows
+                 if row["parameterization"] == mode and row["pathway"] == "Surface"}
+        assert means == {"TN": .34, "TP": .44, "TSS": .53}

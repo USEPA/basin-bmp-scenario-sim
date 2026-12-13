@@ -14,7 +14,7 @@ from basin_bmp_sim.config.annual.tables import (
     _normalize_pathway_column,
     _normalize_pollutant_column,
 )
-from basin_bmp_sim.domain.practices import normalize_cps_column
+from basin_bmp_sim.domain.practices import normalize_cps_column, validate_grassed_labels
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import PLET_PATHWAY_VALUES
 
@@ -160,6 +160,7 @@ def _load_bmp_efficiency(
     df = _normalize_pollutant_column(df, COL_POLLUTANT, CFG_BMP_EFFICIENCY, logger)
     df = _normalize_pathway_column(df, CFG_BMP_EFFICIENCY, logger)
     df = df[df[COL_CPS].isin(cps) & df[COL_POLLUTANT].isin(pollutants)].copy()
+    validate_grassed_labels(df, CFG_BMP_EFFICIENCY)
     if df.empty:
         raise ValueError("bmp_efficiency has no records for specified cps+pollutants")
 

@@ -6,7 +6,7 @@ or stochastic BMP placement policy. The inventory evaluator owns this state
 for one scientific evaluation of a fixed physical inventory.
 """
 from __future__ import annotations
-from basin_bmp_sim.domain.practices import practice_report_name
+from basin_bmp_sim.domain.practices import GRASSED_CODES, practice_report_name
 
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -137,7 +137,7 @@ class AnnualModelRealization:
         targets_feedlot = bool(cps in getattr(ctx.inputs, "feedlot_bmp_cps", set()))
         if targets_feedlot and not getattr(ctx.inputs, "afo_inputs", None):
             raise ValueError("feedlot-specific CPS requires configured AFO inputs")
-        if targets_feedlot and cps in (412, 656, 657):
+        if targets_feedlot and cps in GRASSED_CODES | {656, 657}:
             raise ValueError("Wetland/buffer CPS cannot be classified as feedlot-only")
 
         # Only a downstream wetland can split a source's outlet loads.

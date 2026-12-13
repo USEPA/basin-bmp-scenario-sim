@@ -4,6 +4,7 @@ Targets, objectives, trajectories and response grids bind explicitly to declared
 metrics. Structural analysis options can be checked before result files or
 scientific evaluator factories are opened.
 """
+from basin_bmp_sim.common.money import rounded_usd
 from basin_bmp_sim.common.validation import fields, finite, integer, list_value, text
 
 
@@ -31,8 +32,9 @@ def parse_analysis_options(raw):
     dict
         Shallow copy with explicit mode, objective-list, comparison-confirmation
         and Pareto-precision defaults. A present budget is normalized to a finite
-        nonnegative float. Optional selector and trajectory keys retain their
-        original presence and values; the input mapping is unchanged.
+        nonnegative amount rounded to cents. Optional selector and trajectory
+        keys retain their original presence and values. The input mapping is
+        unchanged.
     """
     fields(raw, set(), ANALYSIS_OPTION_FIELDS, 'analysis options')
     options = dict(raw)
@@ -42,7 +44,7 @@ def parse_analysis_options(raw):
     if 'trajectory' in options and mode != 'records':
         raise ValueError('An analysis trajectory requires analysis_mode: records')
     if 'budget_usd' in options:
-        options['budget_usd'] = finite(options['budget_usd'], 'budget_usd', nonnegative=True)
+        options['budget_usd'] = rounded_usd(finite(options['budget_usd'], 'budget_usd', nonnegative=True))
     options['objectives'] = list_value(options.get('objectives', []), 'objectives')
     confirm = options.setdefault('scientific_comparability_confirmed', False)
     if type(confirm) is not bool:
@@ -194,10 +196,10 @@ def parse_trajectory(config, metrics, targets):
     history = config.get('history', 'sample')
     if history not in ('sample', 'all'):
         raise ValueError('Trajectory history must be sample or all')
-    budgets = [finite(x, 'trajectory budget', nonnegative=True)
+    budgets = [rounded_usd(finite(x, 'trajectory budget', nonnegative=True))
                for x in list_value(config.get('budgets_usd', []), 'trajectory budgets')]
     if budgets != sorted(set(budgets)):
-        raise ValueError('Trajectory budgets must be strictly increasing')
+        raise ValueError('Trajectory budgets must be strictly increasing after rounding to cents')
     if not any(m.paired_baseline for m in metrics):
         raise ValueError('Trajectories require paired metrics')
     if budgets and ((not targets and not config.get('response_grids')) or any(t['quantity'] not in ('change', 'scenario') or

@@ -7,7 +7,7 @@ from basin_bmp_sim.common.table_normalization import normalize_columns, require_
 from basin_bmp_sim.common.columns import COL_CPS, COL_UNIT, COL_COST_COMPONENT
 from basin_bmp_sim.config.keys import CFG_BMP_COST
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
-from basin_bmp_sim.domain.practices import normalize_cps_column
+from basin_bmp_sim.domain.practices import normalize_cps_column, validate_grassed_labels
 
 
 def load_cost_table(path, cps, logger):
@@ -66,6 +66,7 @@ def load_cost_table(path, cps, logger):
     df = df.reset_index(drop=True)
     validate_stats_rows(df, CFG_BMP_COST)
     df = df[df[COL_CPS].isin(cps)].copy()
+    validate_grassed_labels(df, CFG_BMP_COST)
     if df.empty:
         logger.warning("bmp_cost has no records for specified cps; proceeding without costing")
         return None

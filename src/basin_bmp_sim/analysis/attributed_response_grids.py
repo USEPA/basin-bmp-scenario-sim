@@ -8,11 +8,34 @@ from bisect import bisect_right, insort
 from hashlib import sha256
 import numpy as np
 
-from basin_bmp_sim.analysis.objectives import signed_benefit
+from basin_bmp_sim.common.money import rounded_usd, usd_cents
+from basin_bmp_sim.analysis.objectives import inclusive_threshold, signed_benefit
 from basin_bmp_sim.common.validation import finite
 
 
-def update(state, config, path, row):
+def affordable_prefixes(costs, budgets):
+    """Find the last affordable placement count for each budget in cents.
+
+    Parameters
+    ----------
+    costs : sequence of float or None
+        Cumulative dollar costs, beginning with zero. An unknown cost
+        propagates through the end of the path.
+    budgets : sequence of float
+        Nonnegative dollar thresholds for the response axes.
+
+    Returns
+    -------
+    list of int or None
+        Last affordable indices, or unknown for paths with missing costs.
+        Equal cumulative costs include every subsequent free placement.
+    """
+    if costs[-1] is None:
+        return [None] * len(budgets)
+    return [bisect_right(costs, usd_cents(budget), key=usd_cents) - 1 for budget in budgets]
+
+
+def update(state, config, path, row, *, prefixes=None):
     """Accumulate one evaluation into normalized response grids.
 
     Parameters
@@ -27,14 +50,17 @@ def update(state, config, path, row):
         Cumulative attributed costs and changes for the current evaluation.
     row : dict
         One verified scientific evaluation or strategy-summary record.
+    prefixes : list of int or None, optional
+        Previously computed last affordable indices for the same path and budgets.
     """
+    if prefixes is None:
+        prefixes = affordable_prefixes(path['cost_usd'], config['budgets_usd'])
     keep_all = config.get('history', 'sample') == 'all'
     capacity = config.get('envelope_sample_size', 0)
     for i, spec in enumerate(config.get('response_grids', [])):
         name, loc = spec['metric'], spec['location']
         entry = row['values'][name][loc]
         curve = path['changes'][name][loc]
-        costs = path['cost_usd']
         axes = {'count': spec['bmp_counts'], 'cost': config['budgets_usd']}
         s = state.setdefault(str(i), {'n': 0, 'sample': [], 'valid': {a: [0]*len(x) for a,x in axes.items()},
                                       'percent_valid': {a: [0]*len(x) for a,x in axes.items()},
@@ -46,7 +72,7 @@ def update(state, config, path, row):
             raise ValueError('Response reference must be positive')
         vectors = {}
         for axis, xs in axes.items():
-            indices = [min(x,len(curve)-1) for x in xs] if axis == 'count' else [bisect_right(costs,x)-1 if costs[-1] is not None else None for x in xs]
+            indices = [min(x, len(curve) - 1) for x in xs] if axis == 'count' else prefixes
             absolute = [
                 None if k is None else
                 finite(signed_benefit(entry['change'] if k == len(curve)-1 else curve[k], spec), 'attributed benefit')
@@ -58,7 +84,7 @@ def update(state, config, path, row):
                 s['percent_valid'][axis][j] += int(p is not None)
                 if axis == 'cost' and p is not None:
                     for k,t in enumerate(spec['thresholds_percent']):
-                        s['hits'][j][k] += int(p >= t)
+                        s['hits'][j][k] += int(inclusive_threshold(p, '>=', t))
             vectors[axis] = {'absolute': absolute, 'percent_baseline': percent}
             if spec.get('reference') is not None:
                 normalized = [None if value is None or reference is None else
@@ -102,7 +128,7 @@ def report(state, config):
         s = state[str(i)]
         n = s['n']
         axes = {}
-        for axis, xs in [('count', spec['bmp_counts']), ('cost', config['budgets_usd'])]:
+        for axis, xs in [('count', spec['bmp_counts']), ('cost', [rounded_usd(b) for b in config['budgets_usd']])]:
             if not xs:
                 continue
             summaries = {}

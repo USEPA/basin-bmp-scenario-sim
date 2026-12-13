@@ -48,7 +48,15 @@ Practices require a unique positive integer `cps` and nonnegative relative `weig
 
 Each step draws an active site, then one of its remaining eligible practices, renormalizing relative weights at both stages. Weights describe this conditional sampling procedure, not independent adoption probabilities. Each accepted site/practice pair is consumed once. Different practices may share a parcel. Inline parcel, practice and feature ordering affects seeded results.
 
-Known practice codes select built-in physical design families. Other codes default to a full-host design. Set `design_family: infield`, `grassed` or `wetland` to use a specific design algorithm with another code, such as custom code `8001` with length-based grassed costing. Designs describe simplified treatment geometry. They neither select scientific response methods nor provide construction footprints. `deterministic_design: true` fixes built-in design assumptions while placement remains stochastic.
+Known practice codes select built-in physical design families. Other codes default to a full-host design. Set `design_family: infield`, `grassed` or `wetland` to use a specific design algorithm with another code, such as custom code `8001` with length-based grassed costing. Designs describe simplified treatment geometry. The scientific evaluator selects the response method. `deterministic_design: true` fixes built-in design assumptions while placement remains stochastic.
+
+CPS 412 (grassed waterway) and CPS 393 (filter strip) have distinct identities and share a simplified `grassed` design. Supply costs, efficiencies and eligibility for the specific practice. See [practice assumptions and sources](bundled_models/bmp_simulation.md#grassed-waterways-and-filter-strips).
+
+* `linear_length_m` is a fraction of the perimeter. `width_m` is the strategy's `buffer_depth_ft` multiplied by 0.3048. The installed footprint in hectares is length × width / 10,000. Both `buffer_area_ha` and `cost_quantity_ha` store that area. A per-metre rate uses length only.
+* `contributing_area_ha` is host area times the treated fraction. The annual models apply the efficiency to this share of the host's load. The contributing area can differ from the installation area. Deterministic designs use 25% of the perimeter and 25% of the host area. Stochastic designs draw the two fractions separately.
+* The installation and cost area must fit within the host area, length must fit within the perimeter and straight width cannot exceed half the perimeter. These are necessary checks. Parcel shape, local hydraulic capacity and location still require separate evaluation. Infeasible designs raise an error before pricing. Revise eligibility or dimensions explicitly and rerun. For example, a 5 m length and a 35 ft width require 53.34 m², which exceeds a 25 m² parcel.
+
+Earlier version 1 grassed records can omit width and contributing area. The annual models recover them from the saved footprint, length, treated fraction and host area. Check any older custom use of code 393 as a generic full-field practice before reevaluation. That code now defaults to a filter strip. Existing inventories retain their recorded codes and designs.
 
 Wetland designs, including default CPS 656/657, require `downstream_pid` on every parcel. A target must be another listed parcel or `null` for a terminal, and the graph must be acyclic. Include ineligible upstream parcels so that wetland treatment represents their contributing area. Other designs may omit drainage unless `complete_landscape: true` is declared, which also requires explicit downstream relationships. Eligibility and detailed siting constraints remain user-defined.
 
@@ -57,6 +65,8 @@ A realization stops at `max_placements`, exhaustion of eligible pairs, or the fi
 ### Costs
 
 Components are additive. Canonical units are `usd/ha`, `usd/project`, and `usd/m` for grassed or feature designs. Each component uses `statistics` with fixed `value`, `mean` and `sd` (optionally `min` and `max`), or `min` and `max` (optionally percentile keys `p1` through `p99`). Distributions are validated before generation, with normal draws truncated to nonnegative values. Rates are independently sampled per placement and component, then multiplied by realized cost area, buffer/feature length, or one project.
+
+Extend each rate by the realized quantity using its decimal representation. Sum all components for a placement and round once to the nearest US cent, with half cents rounded up. A pair of $0.004 components costs $0.01 together. Normalize the budget using the same rule. Accumulate and compare whole cents, allowing equality. Three $100.01 projects fit $300.03, while $300.02 admits two.
 
 Omitted `cost_components` means unknown cost, exported as `null`. An explicitly empty list means zero cost. Any unknown placement cost makes the inventory total unknown. A generation budget requires defined costs for every selectable practice.
 

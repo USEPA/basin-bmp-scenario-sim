@@ -396,7 +396,7 @@ export.
 `feedlot_bmp_cps` must list distinct codes in the formulation's `cps` list.
 These practices treat direct feedlot sources on operation hosts. Other
 practices treat agricultural/background sources, including manure-associated
-field loads. Codes 412, 656 and 657 cannot be designated feedlot-only.
+field loads. Codes 393, 412, 656 and 657 cannot be designated feedlot-only.
 Supply pollutant/pathway response in the usual efficiency table. Failure
 and signed-efficiency conventions follow [BMP simulation](bmp_simulation.md).
 

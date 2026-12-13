@@ -16,6 +16,7 @@ from typing import Callable
 
 import numpy as np
 
+from basin_bmp_sim.common.money import inventory_cost_usd
 from basin_bmp_sim.common.validation import integer, text
 from basin_bmp_sim.contracts.evaluation import (
     EVALUATION_SCHEMA_VERSION, MetricSpec, metric_specs, validate_evaluator,
@@ -194,7 +195,7 @@ def evaluate_inventory(inventory: dict, evaluator: Callable, metrics: tuple[Metr
     result = {"schema_version": EVALUATION_SCHEMA_VERSION, "kind": "bmp_inventory_evaluation",
             "realization_id": inventory["realization_id"], "inventory_seed": inventory["seed"],
             "evaluation_seed": seed, "bmp_count": inventory["bmp_count"],
-            "total_cost_usd": inventory["total_cost_usd"], "values": values}
+            "total_cost_usd": inventory_cost_usd(inventory), "values": values}
     if impacts is not None:
         result['bmp_impacts'] = validate_impacts(impacts, inventory, metrics, values)
     if diagnostics:

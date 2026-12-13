@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
+from basin_bmp_sim.common.money import inventory_cost_usd
 from basin_bmp_sim.analysis.streaming_summary import _add, _stats
 from basin_bmp_sim.common.io import decode_yaml
 from basin_bmp_sim.common.json_io import decode_json
@@ -219,5 +220,11 @@ def _read_retained_results(completed):
     if observed != expected:
         raise ValueError('Retained evaluation grid is incomplete')
     _check_physical_summary(records, ids, summary)
+    # Verify historical evidence before normalizing costs for new decisions.
+    # With compact retention only the recorded inventory total is available.
+    booked = {i: inventory_cost_usd(inventory) for i, inventory in inventories.items()}
+    for row in records:
+        i = row['realization_id']
+        row['total_cost_usd'] = booked[i] if i in booked else inventory_cost_usd(row)
     return RetainedStreamResults(manifest, summary, digest, config, strategy, records,
                                  metrics, ids, inventories)

@@ -10,6 +10,7 @@ import sys
 
 import yaml
 
+from basin_bmp_sim.common.money import rounded_usd
 from basin_bmp_sim.analysis import attributed_trajectories, streaming_summary
 from basin_bmp_sim.config.analysis import validate_objective
 from basin_bmp_sim.bmp_generation.strategy import BMPStrategy, SEED_POLICY
@@ -119,7 +120,7 @@ def stream_ensemble(strategy_path, evaluation_path, output_dir, *, retention='co
         raise ValueError('spatial must be boolean')
     if source_kind not in ('strategy', 'inventory'):
         raise ValueError('source_kind must be strategy or inventory')
-    budget = finite(budget_usd, 'budget_usd', nonnegative=True) if budget_usd is not None else None
+    budget = rounded_usd(finite(budget_usd, 'budget_usd', nonnegative=True)) if budget_usd is not None else None
     source, evaluation = (Path(p).resolve(strict=True) for p in (strategy_path, evaluation_path))
     saved_source = load_inventory_source(source) if source_kind == 'inventory' else None
     if saved_source is None:

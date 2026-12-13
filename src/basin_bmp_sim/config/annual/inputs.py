@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 import numpy as np
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import PLET_PATHWAY_VALUES
 from basin_bmp_sim.common.columns import COL_OID, COL_PID, COL_PATHWAY
+from basin_bmp_sim.domain.practices import GRASSED_CODES
 from basin_bmp_sim.config.keys import (
     ci_get,
     CFG_BMP_EFFICIENCY,
@@ -273,7 +274,7 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
             feedlot_bmp_cps = [int(c) for c in (ci_get(cfg, "feedlot_bmp_cps") or [])]
             if len(set(feedlot_bmp_cps)) != len(feedlot_bmp_cps) or not set(feedlot_bmp_cps).issubset(set(cps)):
                 raise ValueError("feedlot_bmp_cps must be distinct CPS codes present in cps")
-            if set(feedlot_bmp_cps).intersection({412, 656, 657}):
+            if set(feedlot_bmp_cps).intersection(GRASSED_CODES | {656, 657}):
                 raise ValueError("feedlot_bmp_cps cannot include buffer or wetland CPS")
             from basin_bmp_sim.config.annual.afo import load_afo_inputs, validate_plet_manure_sources
             afo_inputs = load_afo_inputs(

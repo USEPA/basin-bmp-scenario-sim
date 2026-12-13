@@ -12,6 +12,7 @@ from hashlib import sha256
 
 import numpy as np
 
+from basin_bmp_sim.common.money import inventory_cost_usd, usd_cents
 from basin_bmp_sim.common.validation import finite
 from basin_bmp_sim.analysis.decision_support import decision_report, update_decisions
 from basin_bmp_sim.analysis.evaluation_summaries import distribution
@@ -101,7 +102,7 @@ def new_state():
         Empty state suitable for repeated streaming updates and checkpoint
         serialization.
     """
-    return {'n': 0, 'bmp_count': [], 'cost': [], 'stops': {}, 'spatial': {},
+    return {'n': 0, 'bmp_count': [], 'cost': [], 'cost_cents': 0, 'stops': {}, 'spatial': {},
             'practices': {}, 'metrics': {}, 'decisions': {}, 'conditional': {}}
 
 
@@ -174,8 +175,10 @@ def update(state, inventory, rows, metrics, targets, budget, spatial, practice_c
     """
     state['n'] += 1
     _add(state['bmp_count'], inventory['bmp_count'])
-    if inventory['total_cost_usd'] is not None:
-        _add(state['cost'], inventory['total_cost_usd'])
+    cost = inventory_cost_usd(inventory)
+    if cost is not None:
+        _add(state['cost'], cost)
+        state['cost_cents'] += usd_cents(cost)
     _count(state['stops'], inventory['stop_reason'])
     placements = inventory['placements']
     counts = Counter(p['cps'] for p in placements)
@@ -195,6 +198,10 @@ def update(state, inventory, rows, metrics, targets, budget, spatial, practice_c
             _count(state['spatial'], event)
     # Rows are ordered by parameter set then replicate for this inventory.
     for row in rows:
+        # A saved inventory can carry a legacy unrounded total. Use the
+        # same placement sum for all conditional replicates and decisions.
+        if row['total_cost_usd'] != cost:
+            row = dict(row, total_cost_usd=cost)
         update_decisions(state['decisions'], row, targets, budget, effectiveness, _add)
         update_decisions(state['conditional'].setdefault(str(row.get('parameter_set_id', 1)), {}),
                          row, targets, budget, effectiveness, _add)
@@ -256,11 +263,14 @@ def report(state, resolved, metrics, targets, budget, spatial, experiment, effec
         experiment statistics.
     """
     n = state['n']
+    cost_stats = _stats(state['cost'])
+    if cost_stats:
+        cost_stats['mean'] = state['cost_cents'] / (100 * cost_stats['n'])
     result = {'n_inventories': n, 'n_evaluations': state['decisions']['n'],
               'bmp_count': _stats(state['bmp_count']),
               'total_cost_usd': {'known': state['cost'][0] if state['cost'] else 0,
                                  'unknown': n-(state['cost'][0] if state['cost'] else 0),
-                                 'known_cost_statistics': _stats(state['cost'])},
+                                 'known_cost_statistics': cost_stats},
               'stop_reasons': state['stops'], 'metrics': {},
               'decisions': decision_report(
                   state['decisions'], targets, budget, effectiveness,

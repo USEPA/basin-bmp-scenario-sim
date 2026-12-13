@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from basin_bmp_sim.common.logging import log_scope  # installs Logger.verbose
+from basin_bmp_sim.common.money import cents_usd, placement_cents, usd_cents
 from basin_bmp_sim.common.validation import fields as _fields, integer as _integer, finite, list_value
 from basin_bmp_sim.bmp_generation.designs import (
     DESIGN_FAMILIES,
@@ -151,7 +152,8 @@ class BMPStrategy:
         self.base_seed = _integer(config["base_seed"], "base_seed", high=2**64-1)
         self.n_realizations = _integer(config["n_realizations"], "n_realizations", low=1)
         self.max_placements = _integer(config["max_placements"], "max_placements")
-        self.budget = (_number(config["budget_usd"], "budget_usd") if "budget_usd" in config else None)
+        self._budget_cents = (usd_cents(_number(config["budget_usd"], "budget_usd"))
+                              if "budget_usd" in config else None)
         deterministic = config.get("deterministic_design", False)
         if type(deterministic) is not bool:
             raise ValueError("deterministic_design must be boolean")
@@ -230,7 +232,7 @@ class BMPStrategy:
         self._parcel_weights = np.array(parcel_weights, dtype=float)
         if not math.isfinite(sum(parcel_weights)):
             raise ValueError("Parcel weight sum must be finite")
-        if self.budget is not None:
+        if self._budget_cents is not None:
             positive_codes = {cps for cps, weight in zip(self._cps, weights) if weight > 0}
             selectable = {cps for pid, weight in zip(self._ids, parcel_weights) if weight > 0
                           for cps in self._eligible[pid] if cps in positive_codes}
@@ -238,6 +240,17 @@ class BMPStrategy:
                               if parcel_weights[j] > 0 for c in codes if c in positive_codes)
             if any(self._costs[cps] is None for cps in selectable):
                 raise ValueError("Budget requires cost_components for every selectable practice")
+
+    @property
+    def budget(self) -> float | None:
+        """Return the effective spending limit in dollars.
+
+        Returns
+        -------
+        float or None
+            Generation budget rounded to cents, or no spending limit.
+        """
+        return cents_usd(self._budget_cents) if self._budget_cents is not None else None
 
     def worker_seeds(self):
         """Stable independent child seeds, in realization order.
@@ -309,7 +322,7 @@ class BMPStrategy:
             selection.selection_source_idxs = range(len(site_ids))
         selector = PhysicalPlacementSelector(selection, eligible_cps_by_pid=eligible)
         placements = []
-        total = 0.0
+        total_cents = 0
         all_costed = True
         reason = "placement_limit"
         with log_scope("standalone_inventory", self.logger):
@@ -330,14 +343,15 @@ class BMPStrategy:
                 if components is not None:
                     quantities = {"usd/ha": design.cost_quantity_ha, "usd/project": 1.0,
                                   "usd/m": design.record_fields().get("length_m" if feature_id is not None else OUTPUT_LINEAR_LENGTH)}
-                    cost = sum((cost_state._sample_from_stats(stats, kind="nonnegative") * quantities[unit]
-                               for unit, stats in components), 0.0)
-                    if not math.isfinite(cost) or not math.isfinite(total + cost):
-                        raise ValueError("Nonfinite realized BMP cost")
-                    if self.budget is not None and total + cost > self.budget:
+                    cents = placement_cents(
+                        (cost_state._sample_from_stats(stats, kind="nonnegative"), quantities[unit])
+                        for unit, stats in components
+                    )
+                    cost = cents_usd(cents)
+                    if self._budget_cents is not None and total_cents + cents > self._budget_cents:
                         reason = "budget_limit"
                         break
-                    total += cost
+                    total_cents += cents
                 else:
                     all_costed = False
                 validate_design_dimensions(design.family, design.record_fields(), design.cost_quantity_ha,
@@ -355,7 +369,7 @@ class BMPStrategy:
                 })
         inventory = {"schema_version": INVENTORY_SCHEMA_VERSION, "kind": "bmp_inventory",
                 "realization_id": realization_id, "seed": seed, "stop_reason": reason,
-                "bmp_count": len(placements), "total_cost_usd": total if all_costed else None,
+                "bmp_count": len(placements), "total_cost_usd": cents_usd(total_cents) if all_costed else None,
                 "placements": placements}
         if self.complete_landscape:
             inventory["landscape_sha256"] = self.landscape_sha256

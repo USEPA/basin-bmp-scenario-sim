@@ -1,6 +1,7 @@
 """Validate current scientific evaluation records stored in the shared run database."""
 import re
 
+from basin_bmp_sim.common.money import inventory_cost_usd
 from basin_bmp_sim.common.random_streams import evaluation_seed, experiment_evaluation_seed
 from basin_bmp_sim.common.validation import fields, finite, integer
 from basin_bmp_sim.contracts.evaluation import (
@@ -70,10 +71,13 @@ def validate_evaluation_record(row, *, inventory_id, parameter_set_id, replicate
     if (not isinstance(digest, str) or re.fullmatch(r'[0-9a-f]{64}', digest) is None
             or (inventory_digest is not None and digest != inventory_digest)):
         raise ValueError('Evaluation identity or inventory mismatch')
-    if inventory is not None and any(row[key] != inventory[field] for key, field in (
-        ('inventory_seed', 'seed'), ('bmp_count', 'bmp_count'), ('total_cost_usd', 'total_cost_usd'),
-    )):
-        raise ValueError('Evaluation identity or inventory mismatch')
+    if inventory is not None:
+        # Older evaluations copied the original unrounded inventory total.
+        # Reevaluation books its individual placements in cents. Accept only
+        # those exact values, without a tolerance for altered records.
+        if (row['inventory_seed'] != inventory['seed'] or row['bmp_count'] != inventory['bmp_count']
+                or row['total_cost_usd'] not in (inventory['total_cost_usd'], inventory_cost_usd(inventory))):
+            raise ValueError('Evaluation identity or inventory mismatch')
     if row['total_cost_usd'] is not None:
         finite(row['total_cost_usd'], 'total cost', nonnegative=True)
     values = fields(row['values'], {metric.name for metric in metrics}, set(), 'metric values')

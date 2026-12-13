@@ -1,12 +1,6 @@
 cps,BMP Name,pathway,Pollutant,Value,Min,Mean,Max,References/Notes
 605,Bioreactor,Surface,TN,,0.13,0.45,0.72,Christianson et al. 2016; Husk et al. 2017; Woli et al. 2010; DeBoe et al. 2017; Tetra Tech 2016
 605,Bioreactor,Subsurface,TN,0.0,,,,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
-412,Buffer - Grass (35ft wide),Surface,TN,,0.13,0.34,0.46,USEPA 2010
-412,Buffer - Grass (35ft wide),Subsurface,TN,0.0,,,,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
-412,Buffer - Grass (35ft wide),Surface,TP,,0.30,0.44,0.47,USEPA 2010
-412,Buffer - Grass (35ft wide),Subsurface,TP,0.0,,,,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
-412,Buffer - Grass (35ft wide),Surface,TSS,,0.40,0.53,0.60,USEPA 2010
-412,Buffer - Grass (35ft wide),Subsurface,TSS,0.0,,,,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
 329,Conservation Tillage 2 (equal or more than 60% Residue),Surface,TN,,0.12,0.13,0.14,CBP 2016a
 329,Conservation Tillage 2 (equal or more than 60% Residue),Subsurface,TN,0.0,,,,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
 329,Conservation Tillage 2 (equal or more than 60% Residue),Surface,TP,,0.11,0.69,0.90,Christianson et al. 2016; CBP 2016a

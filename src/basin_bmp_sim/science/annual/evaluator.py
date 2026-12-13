@@ -11,6 +11,7 @@ import logging
 import numpy as np
 from pathlib import Path
 
+from basin_bmp_sim.common.money import rounded_usd
 from basin_bmp_sim.domain.practices import design_family
 from basin_bmp_sim.common.io import read_config
 from basin_bmp_sim.common.validation import fields, integer, list_value
@@ -237,7 +238,7 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
         if diagnostics:
             record_operation_states(model.response_state, len(sequence) + 1, record["placement_id"])
             bmp_records.append(dict(bmp_record, placement_id=record['placement_id'],
-                                    cost_usd=record['cost_usd']))
+                                    cost_usd=rounded_usd(record['cost_usd']) if record['cost_usd'] is not None else None))
             current = _outlet_loads(ctx, model.load_rates, response_state=model.response_state)
             sequence.append({'placement_id': record['placement_id'], 'scenario': {
                 f'{p}_export': {str(oid): current[p][oid] for oid in ctx.inputs.outlet_oids}

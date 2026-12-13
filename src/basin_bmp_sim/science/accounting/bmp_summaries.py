@@ -9,6 +9,7 @@ pollutant loads.
 
 from __future__ import annotations
 
+from basin_bmp_sim.common.money import cents_usd, usd_cents
 from basin_bmp_sim.common.numerics import _safe_mass_ratio
 
 from collections import defaultdict
@@ -23,7 +24,7 @@ from basin_bmp_sim.domain.placement import (
     OUTPUT_LINEAR_LENGTH,
     OUTPUT_WETLAND_AREA,
 )
-from basin_bmp_sim.domain.practices import practice_report_name
+from basin_bmp_sim.domain.practices import GRASSED_CODES, practice_report_name
 from basin_bmp_sim.science.accounting.records import (
     OUTPUT_COST_USD,
     OUTPUT_TOTAL_COST_USD,
@@ -232,7 +233,7 @@ class BMPSummaryCollector:
                 group["attributes"]["wetland_area_ha"].append(float(wetland_area))
             if catchment_ratio is not None:
                 group["attributes"]["catchment_ratio"].append(float(catchment_ratio))
-        elif cps == 412:  # Grassed Waterway
+        elif cps in GRASSED_CODES:
             buffer_area = bmp_record.get(OUTPUT_BUFFER_AREA)
             linear_length = bmp_record.get(OUTPUT_LINEAR_LENGTH)
             if buffer_area is not None:
@@ -275,13 +276,16 @@ class BMPSummaryCollector:
                     Model records to summarize.
 
         """
-        costs = _finite_record_values(records, OUTPUT_COST_USD)
+        amounts = [usd_cents(value) for value in _finite_record_values(records, OUTPUT_COST_USD)]
+        costs = [cents_usd(amount) for amount in amounts]
         summary["known_cost_count"] = len(costs)
         summary["unknown_cost_count"] = len(records) - len(costs)
-        summary[OUTPUT_TOTAL_COST_USD] = float(np.sum(costs)) if len(costs) == len(records) else None
+        total_cents = sum(amounts)
+        summary[OUTPUT_TOTAL_COST_USD] = cents_usd(total_cents) if len(costs) == len(records) else None
         if not costs:
             return
         stats = _compute_statistics(np.asarray(costs, dtype=float))
+        stats["mean"] = total_cents / (100 * len(amounts))
         for stat_name, stat_val in stats.items():
             summary[f"{OUTPUT_COST_USD}_{stat_name}"] = stat_val
 
