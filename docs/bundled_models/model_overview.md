@@ -65,6 +65,12 @@ pollutant_load_rate_pathway_fractions:
   tile: 0.10
 ```
 
+The example above shares a split across pollutants. You can instead supply
+one complete map per pollutant. The [East Fork example](../../examples/east_fork/statistical/pathways.md)
+keeps one aggregate draw per pollutant and assigns all background sediment to
+the surface. Pathway fractions and transport to the outlet represent separate
+processes. See the [sediment delivery comparison](../../examples/east_fork/delivery.md).
+
 Statistical mode uses the supplied load rates directly. It does not derive
 background runoff, infiltration or erosion. Inherited HUC/domain distributions
 share a draw across parcels inheriting a source row. NULL-pid parcel defaults

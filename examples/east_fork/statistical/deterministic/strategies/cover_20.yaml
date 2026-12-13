@@ -12,7 +12,6 @@ parcel_source:
   domain_path: ../domain.gpkg
   weight_table: input_selection_weight
   downstream_table: parcel_down
-  default_eligible_cps:
-  - 340
+  eligibility_table: field_eligibility_cover
 deterministic_design: true
 cost_table: ../bmp_cost.csv

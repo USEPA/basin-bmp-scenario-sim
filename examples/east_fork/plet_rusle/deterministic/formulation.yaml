@@ -23,5 +23,6 @@ manure_loading:
   excretion_factors: excretion_factors.csv
 load_generation:
   mode: plet_rusle
+  urban_method: categories
 bmp_fail_rate: 0.0
 bmp_fail_reduction: 0.0

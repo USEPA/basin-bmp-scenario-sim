@@ -7,6 +7,7 @@ input_files:
 parameters:
   feedlot_practice_codes:
   - 313
+# Outlet 1 covers 2,563 modeled parcel sources (38.03% of domain area) plus AFOs.
 metrics:
 - name: TN_export
   unit: kg/yr
@@ -55,6 +56,7 @@ experiment:
       and manure excretion/allocation, including shared HUC draws. Illustrative
       uncertainty, not an empirical attribution of aleatory versus epistemic
       variation.
+# Illustrative change in exports from those same sources, covering 38.03% of the domain.
 targets:
 - name: nitrogen_reduction
   metric: TN_export

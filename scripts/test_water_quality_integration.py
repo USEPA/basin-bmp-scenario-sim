@@ -257,44 +257,19 @@ def test_east_fork_workbook_nutrients_in_both_parameterizations(tmp_path):
 
 
 @pytest.mark.parametrize("mode", ["deterministic", "stochastic"])
-def test_east_fork_workbook_urban_parcel_loads(tmp_path, mode):
+def test_east_fork_workbook_urban_parcel_loads(mode):
     """Reconcile the 24 urban parcels using independent worksheet arithmetic.
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
-        Isolated location for regenerated HUC and stochastic inputs.
     mode : str
-        Fixed inputs or one seeded realization with variable forcing.
+        Distributed fixed inputs or one seeded realization with variable forcing.
     """
-    import geopandas as gpd
     from basin_bmp_sim.science.annual.context import AnnualScientificContext
     from basin_bmp_sim.science.formulations.plet_rusle.baseline import initialize_plet_rusle_state
-    from utils.create_plet_model_inputs import workbook_tables
-    from utils.create_plet_vary_inputs import create_vary_inputs
-    from utils.download_wbd_huc12 import read_existing_parameter_tables, write_huc12_package
 
-    folder = CONFIG / "plet_rusle"
-    original = folder / "deterministic" / "huc_parameters.gpkg"
-    hucs = gpd.read_file(original, layer="hucs")
-    # Hold the audit's reconstructed precipitation and soil inputs fixed.
-    tables = read_existing_parameter_tables(original)
-    fresh, _ = workbook_tables(folder / "reference" / "EastFork_plet_inputs.xlsx", set(hucs.huc_id))
-    for key in ("surface_concentration", "subsurface_concentration", "plet_urban_categories"):
-        tables[key] = fresh[key]
-    fixed = tmp_path / "fixed.gpkg"
-    write_huc12_package(fixed, hucs, tables)
-    source = folder / mode / "formulation.yaml"
-    cfg = normalize_config(read_config(source))
-    resolve_config_paths(cfg, source)
-    cfg["huc_parameters"] = str(fixed)
-    if mode == "stochastic":
-        varied = tmp_path / "varied.gpkg"
-        parcels = tmp_path / "parcels.gpkg"
-        create_vary_inputs(folder / "deterministic" / "parcels.gpkg", fixed, parcels, varied)
-        cfg.update(parcels=str(parcels), huc_parameters=str(varied))
-    cfg["load_generation"]["urban_method"] = "categories"
-    validate_config(cfg)
+    cfg = _config(f"plet_rusle/{mode}/formulation.yaml")
+    assert cfg["load_generation"]["urban_method"] == "categories"
     inputs = PreparedAnnualInputs.from_loaded(cfg, load_and_validate_all(cfg, LOGGER), LOGGER)
     ctx = AnnualScientificContext(cfg, inputs, LOGGER, np.random.default_rng(41), scientific_seed=41)
     rates, state = initialize_plet_rusle_state(ctx)
@@ -348,3 +323,41 @@ def test_east_fork_plet_preserves_buffer_evidence_outside_active_practices():
         means = {row["pollutant"]: float(row["value"] or row["mean"]) for row in rows
                  if row["parameterization"] == mode and row["pathway"] == "Surface"}
         assert means == {"TN": .34, "TP": .44, "TSS": .53}
+
+
+def test_east_fork_effective_inputs_match_offline_rebuild():
+    """Check both distributed HUC packages and the chemistry seen by each parcel."""
+    from utils.rebuild_east_fork_plet import verify_packaged_inputs
+
+    verify_packaged_inputs(CONFIG / "plet_rusle")
+
+
+def test_east_fork_delivery_boundary():
+    """Verify that the HUC sensitivity attenuates eroded material exactly once."""
+    from scripts.east_fork_balance import cover_inventory, evaluate_case, huc_delivery
+
+    ratios = huc_delivery()
+    # Turtle Creek has 11,399.1069 acres, or 17.81110453125 square miles.
+    assert ratios["050902021001"]["delivery_ratio"] == pytest.approx(.1560645152975722)
+    assert len(ratios) == 18
+    assert all(.124 < row["delivery_ratio"] < .164 for row in ratios.values())
+    folder = CONFIG / "plet_rusle/deterministic"
+    inventory = cover_inventory()
+    control = evaluate_case(folder, inventory)
+    sensitivity = evaluate_case(folder, inventory, ratios)
+    for unit, huc in zip(control, sensitivity):
+        assert unit["domain_coverage_pct"] == pytest.approx(38.03, abs=.005)
+        assert unit["parcel_count"] == huc["parcel_count"] == 2563
+        assert unit["placements"] == huc["placements"] == 20
+        for key in ("urban_surface_kg_yr", "gross_erosion_component_kg_yr",
+                    "background_subsurface_kg_yr", "manure_field_kg_yr", "direct_feedlot_kg_yr"):
+            assert unit[key] == pytest.approx(huc[key])
+        gross = unit["gross_erosion_component_kg_yr"]
+        assert unit["delivered_erosion_component_kg_yr"] == pytest.approx(gross)
+        delivered = huc["delivered_erosion_component_kg_yr"]
+        assert .124 < delivered / gross < .164
+        assert unit["baseline_export_kg_yr"] - huc["baseline_export_kg_yr"] == pytest.approx(gross - delivered)
+        assert 0 < huc["treatment_kg_yr"] < unit["treatment_kg_yr"]
+        if unit["pollutant"] == "TSS":
+            assert unit["urban_surface_kg_yr"] == pytest.approx(86126.73, abs=.01)
+            assert unit["background_subsurface_kg_yr"] == 0.

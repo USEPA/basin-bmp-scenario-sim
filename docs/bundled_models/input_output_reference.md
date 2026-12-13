@@ -273,6 +273,29 @@ except that detailed urban parcels use category curve numbers.
 frequency; `runoff_day_fraction` adjusts the effective number of days. [Formulation equations](model_overview.md#annual-equations-and-units)
 define concentration requirements, fallback TSS behavior and optional defaults.
 
+### Statistical background pathways
+
+For aggregate `input_pollutant_load_rate` rows, supply one shared map of
+pathway fractions or a separate map for each configured pollutant. For
+example, the [East Fork statistical studies](../../examples/east_fork/statistical/pathways.md)
+use the following splits.
+
+```yaml
+pollutant_load_rate_pathway_fractions:
+  TN: {surface: 0.3, shallow subsurface: 0.4, deep subsurface: 0.3}
+  TP: {surface: 0.3, shallow subsurface: 0.4, deep subsurface: 0.3}
+  TSS: {surface: 1.0, shallow subsurface: 0.0, deep subsurface: 0.0}
+```
+
+Declare this option once, at the top level or inside `load_generation`.
+Each map uses active BMP efficiency pathway names, with omitted pathways
+receiving zero. Fractions must be finite, between zero and one and sum to
+one for each pollutant. Shared and pollutant-specific entries cannot be
+combined. A single aggregate draw is divided among pathways, preserving
+its uncertainty and any sampling group. With explicit pathway load rows,
+each pathway already has a rate and its own sampling identity. Omit the
+aggregate fractions in that case. PLET/RUSLE derives pathways separately.
+
 ### Urban category inputs
 
 For PLET/RUSLE the presence of the optional `plet_urban_categories` table in

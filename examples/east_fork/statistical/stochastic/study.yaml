@@ -11,7 +11,7 @@ strategy_defaults:
     domain_path: domain.gpkg
     weight_table: input_selection_weight
     downstream_table: parcel_down
-    default_eligible_cps: selected_practices
+    eligibility_table: field_eligibility_mixed
   cost_table: bmp_cost.csv
 strategies:
 - name: mixed_100
@@ -27,6 +27,13 @@ strategies:
   - 329
   - 590
 - name: cover_300
+  parcel_source:
+    path: parcels.gpkg
+    parcel_table: parcels
+    domain_path: domain.gpkg
+    weight_table: input_selection_weight
+    downstream_table: parcel_down
+    eligibility_table: field_eligibility_cover
   max_placements: 300
   practices:
   - 340

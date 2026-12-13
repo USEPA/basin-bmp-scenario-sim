@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, Tuple
 import numpy as np
 from basin_bmp_sim.science.annual.state import AnnualResponseState
+from basin_bmp_sim.science.annual.parameters import aggregate_pathway_fractions
 from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
 from basin_bmp_sim.science.annual.shared_inputs import validate_load_groups
 from basin_bmp_sim.science.afo.mass_balance import initialize_mass_balance
@@ -84,14 +85,17 @@ def initialize_statistical_baseline(ctx, n_pol, logger, *, response_state: Annua
                 load_rate_cache[key] = float(ctx._sample_from_stats(row, kind="load_rate"))
         return load_rate_cache[key]
 
+    # Keep the same aggregate random stream when only the transport split changes.
+    splits = ([aggregate_pathway_fractions(ctx.inputs, j) for j in range(n_pol)]
+              if ctx.inputs.pollutant_load_rate_is_aggregate else None)
     for i, _pid in enumerate(ctx.inputs.parcel_ids):
         for pol_idx in range(n_pol):
             entry = ctx.inputs.pollutant_load_rate_stats[i][pol_idx]
-            if ctx.inputs.pollutant_load_rate_is_aggregate:
+            if splits is not None:
                 aggregate_load_rate = sample_load(entry, str(_pid), ctx.inputs.pollutants[pol_idx], "aggregate")
                 for path_idx, path in enumerate(ctx.inputs.pathway_names):
                     pathway_load_rates[i, pol_idx, path_idx] = (
-                        aggregate_load_rate * float(ctx.inputs.pollutant_load_rate_pathway_fractions[path])
+                        aggregate_load_rate * float(splits[pol_idx][path])
                     )
             else:
                 for path_idx, path in enumerate(ctx.inputs.pathway_names):

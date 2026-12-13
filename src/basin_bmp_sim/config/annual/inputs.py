@@ -15,6 +15,7 @@ from basin_bmp_sim.config.keys import (
     CFG_CPS,
     CFG_PARCELS,
     CFG_POLLUTANTS,
+    CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS,
     CFG_LOAD_GENERATION,
     LOAD_MODE_STATISTICAL,
     LOAD_MODE_PLET_RUSLE,
@@ -221,7 +222,7 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
             pollutant_load_rate = None
             pathways = list(PLET_PATHWAY_VALUES)
             pollutant_load_rate_is_aggregate = False
-            pollutant_load_rate_pathway_fractions: Dict[str, float] = {}
+            pollutant_load_rate_pathway_fractions = {}
             bmp_eff = bmp_response._complete_plet_bmp_efficiency_coverage(bmp_eff, cps, pollutants, logger)
         else:
             plet_tables = dict(
@@ -240,7 +241,7 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
                 else:
                     pathways = ["surface"]
                 pollutant_load_rate_pathway_fractions = statistical._resolve_aggregate_pathway_fractions(
-                    cfg, load_generation, pathways
+                    cfg, load_generation, pathways, pollutants
                 )
             else:
                 pathways = load_rate_pathways
@@ -248,6 +249,12 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
             bmp_eff = bmp_response.validate_statistical_efficiency_coverage(
                 bmp_eff, cps, pollutants, pathways
             )
+
+        if not pollutant_load_rate_is_aggregate:
+            for settings in (cfg, load_generation):
+                split = ci_get(settings, CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS)
+                if isinstance(split, dict) and any(isinstance(v, dict) for v in split.values()):
+                    raise ValueError("Pollutant-specific fractions require aggregate load rates in statistical mode")
 
         # Optional dedicated AFO GeoPackage keeps operation-to-field relations
         # separate from canonical per-variable parcel input_* tables.

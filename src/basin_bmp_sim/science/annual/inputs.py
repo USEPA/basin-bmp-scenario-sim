@@ -201,7 +201,7 @@ class PreparedAnnualInputs:
     load_generation_mode: str
     bmp_cps: tuple[int, ...]
     pathway_names: tuple[str, ...]
-    pollutant_load_rate_pathway_fractions: Mapping[str, float]
+    pollutant_load_rate_pathway_fractions: Mapping[str, float] | Mapping[str, Mapping[str, float]]
     pollutant_load_rate_is_aggregate: bool
     load_generation: Mapping[str, Any] = field(default_factory=dict)
     plet_inputs: pd.DataFrame | None = None
@@ -300,7 +300,7 @@ class PreparedAnnualInputs:
                     data.get(DATA_POLLUTANT_LOAD_RATE), pid_to_index, pollutant_to_index,
                     aggregate, mode),
                 pathway_names=tuple(data.get(DATA_PATHWAYS) or default_pathways),
-                pollutant_load_rate_pathway_fractions=dict(
+                pollutant_load_rate_pathway_fractions=deepcopy(
                     data.get(DATA_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS) or {}),
                 pollutant_load_rate_is_aggregate=aggregate,
                 load_generation=generation, load_generation_mode=mode,

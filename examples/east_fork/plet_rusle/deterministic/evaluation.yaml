@@ -7,6 +7,7 @@ input_files:
 parameters:
   feedlot_practice_codes:
   - 313
+# Outlet 1 covers 2,563 modeled parcel sources (38.03% of domain area) plus AFOs.
 metrics:
 - name: TN_export
   unit: kg/yr
@@ -32,6 +33,7 @@ metrics:
 experiment:
   parameter_sets: 1
   replicates: 1
+# Illustrative change in exports from those same sources, covering 38.03% of the domain.
 targets:
 - name: nitrogen_reduction
   metric: TN_export

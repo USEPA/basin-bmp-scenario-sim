@@ -42,6 +42,8 @@ From the repository root, use Python 3.10 or later. Choose an installation for t
 | Independent tutorial, including figures | `python -m pip install -e ".[reporting]"` |
 | Bundled annual water-quality models, GIS inputs and figures | `python -m pip install -e ".[annual]"` |
 
+East Fork exports and targets cover the modeled parcel sources (38.03% of the domain) and illustrative animal operations. See the [source balance and delivery assumptions](examples/east_fork/delivery.md).
+
 After installing `.[annual]`, run the small East Fork study in a fresh output directory and report its results:
 
 ```bash

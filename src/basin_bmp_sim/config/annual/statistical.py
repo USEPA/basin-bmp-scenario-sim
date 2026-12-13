@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 from basin_bmp_sim.common.columns import COL_PID, COL_POLLUTANT, COL_PATHWAY
+from basin_bmp_sim.science.pollutants import normalize_pollutant_label
 from basin_bmp_sim.config.keys import (
     ci_get,
     CFG_POLLUTANT_LOAD_RATE,
@@ -182,52 +183,98 @@ def _load_pollutant_load_rate(
 
 
 def _resolve_aggregate_pathway_fractions(
-    cfg: Dict[str, Any], load_generation: Dict[str, Any], pathways: Sequence[str]
-) -> Dict[str, float]:
-    """Resolve fractions used to split one sampled aggregate parcel load rate.
+    cfg: Dict[str, Any], load_generation: Dict[str, Any], pathways: Sequence[str],
+    pollutants: Sequence[str] = (),
+) -> Dict[str, float] | Dict[str, Dict[str, float]]:
+    """Resolve shared or pollutant-specific splits of aggregate load draws.
 
     Parameters
     ----------
-    cfg : Dict[str, Any]
-        Normalized model configuration mapping.
-    load_generation : Dict[str, Any]
-        Load-generation configuration mapping.
-    pathways : Sequence[str]
-        Pollutant transport pathway names.
+    cfg : dict
+        Normalized model configuration.
+    load_generation : dict
+        Load-generation settings.
+    pathways : sequence of str
+        Active pathway names in efficiency-table order.
+    pollutants : sequence of str, optional
+        Canonical pollutants required for a pollutant-specific split.
 
     Returns
     -------
-    Dict[str, float]
-        Normalized pathway fractions keyed by pathway name.
-
-    Raises
-    ------
-    ValueError
-        If pathway fractions are malformed, reference unknown pathways, fall
-        outside ``[0, 1]``, or do not sum to one.
+    dict
+        A shared pathway map, or one complete pathway map per pollutant.
     """
-    pathways = list(pathways)
-    if len(pathways) == 1:
-        return {pathways[0]: 1.0}
-    raw = ci_get(cfg, CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS)
+    key = CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS
+    raw = ci_get(cfg, key)
+    nested = ci_get(load_generation, key)
+    if raw is not None and nested is not None:
+        raise ValueError(f"Declare {key} only once")
     if raw is None:
-        raw = load_generation.get(CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS)
-    fractions: Dict[str, float] = {}
-    if raw is not None:
-        if not isinstance(raw, dict):
-            raise ValueError(f"{CFG_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS} must be a mapping")
-        fractions = {_normalize_pathway_label(k): float(v) for k, v in raw.items()}
-    else:
+        raw = nested
+    by_pollutant = isinstance(raw, dict) and any(isinstance(v, dict) for v in raw.values())
+    if len(pathways) == 1 and not by_pollutant:
+        # Preserve the original single-pathway rule for shared splits.
+        return {pathways[0]: 1.0}
+    if raw is None:
+        raw = {}
         surf_raw = ci_get(cfg, CFG_POLLUTANT_LOAD_RATE_FRAC_SURFACE)
         shallow_raw = ci_get(cfg, CFG_POLLUTANT_LOAD_RATE_FRAC_SHALLOW)
         if surf_raw is not None:
-            fractions["surface"] = float(surf_raw)
+            raw["surface"] = float(surf_raw)
         if shallow_raw is not None:
-            fractions["shallow subsurface"] = float(shallow_raw)
+            raw["shallow subsurface"] = float(shallow_raw)
         if shallow_raw is not None and surf_raw is None and "surface" in pathways:
-            fractions["surface"] = 1.0 - float(shallow_raw)
+            raw["surface"] = 1.0 - float(shallow_raw)
         elif surf_raw is not None and shallow_raw is not None and "deep subsurface" in pathways:
-            fractions["deep subsurface"] = 1.0 - float(surf_raw) - float(shallow_raw)
+            raw["deep subsurface"] = 1.0 - float(surf_raw) - float(shallow_raw)
+    if not isinstance(raw, dict):
+        raise ValueError(f"{key} must be a mapping")
+    if not by_pollutant:
+        return _validated_pathway_split(raw, pathways)
+
+    splits = {}
+    for label, split in raw.items():
+        if not isinstance(split, dict):
+            raise ValueError(f"{key} cannot mix shared fractions and pollutant-specific maps")
+        pollutant = normalize_pollutant_label(label)
+        if pollutant in splits:
+            raise ValueError(f"Duplicate pollutant {pollutant} in {key}")
+        try:
+            splits[pollutant] = _validated_pathway_split(split, pathways)
+        except ValueError as exc:
+            raise ValueError(f"{key} for {pollutant}: {exc}") from exc
+    if set(splits) != set(pollutants):
+        raise ValueError(f"{key} requires exactly the configured pollutants {list(pollutants)}, "
+                         f"got {list(splits)}")
+    return splits
+
+
+def _validated_pathway_split(raw: Mapping, pathways: Sequence[str]) -> Dict[str, float]:
+    """Validate one unit-sum pathway split, filling omitted pathways with zero.
+
+    Parameters
+    ----------
+    raw : mapping
+        User-specified pathway names and fractions.
+    pathways : sequence of str
+        Canonical pathway names from the efficiency table.
+
+    Returns
+    -------
+    dict
+        Validated fractions in the original efficiency-table order.
+    """
+    fractions = {}
+    for label, value in raw.items():
+        path = _normalize_pathway_label(label)
+        if path in fractions:
+            raise ValueError(f"Duplicate pathway fraction for {path}")
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError("Pathway fractions must be numeric")
+        try:
+            fractions[path] = float(value)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise ValueError(f"Pathway fraction for {path} must be numeric") from exc
     unknown = set(fractions) - set(pathways)
     if unknown:
         raise ValueError(

@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 import numpy as np
 
 from basin_bmp_sim.science.afo.manure_allocation import validate_field_export
-from basin_bmp_sim.science.annual.parameters import PATHWAY_VALUES
+from basin_bmp_sim.science.annual.parameters import PATHWAY_VALUES, aggregate_pathway_fractions
 from basin_bmp_sim.science.annual.state import AnnualResponseState
 
 
@@ -73,7 +73,7 @@ def _get_pathway_load_rates(
             values = direct if targets_feedlot else values - direct
         return {pathways[i]: float(values[i]) for i in range(len(pathways))}
 
-    fractions = getattr(self.inputs, "pollutant_load_rate_pathway_fractions", None) or {}
+    fractions = aggregate_pathway_fractions(self.inputs, pol_idx)
     if not fractions:
         if len(pathways) != 1:
             raise ValueError("Multiple active pathways require tracked pathway load_rates or pathway fractions")

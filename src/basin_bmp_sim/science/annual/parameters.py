@@ -1,7 +1,7 @@
 """Time step, pathways, response defaults and named parameters for annual models."""
 
 import math
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 from basin_bmp_sim.common.parameter_bounds import (
     CN_DOMAIN,
@@ -17,6 +17,28 @@ from basin_bmp_sim.common.parameter_bounds import (
 
 CURRENT_TIMESTEP_YEARS = 1.0
 PATHWAY_VALUES = ("surface", "shallow subsurface", "deep subsurface")
+
+
+def aggregate_pathway_fractions(inputs: Any, pol_idx: int) -> Mapping[str, float]:
+    """Select the pathway fractions for a single aggregate pollutant draw.
+
+    Parameters
+    ----------
+    inputs : PreparedAnnualInputs or object
+        Model-order pollutants and shared or pollutant-specific fractions.
+    pol_idx : int
+        Pollutant index in model order.
+
+    Returns
+    -------
+    mapping
+        The selected pathway fractions, or an empty mapping if unspecified.
+    """
+    fractions = getattr(inputs, "pollutant_load_rate_pathway_fractions", None) or {}
+    if fractions and isinstance(next(iter(fractions.values())), Mapping):
+        return fractions[inputs.pollutants[pol_idx]]
+    return fractions
+
 
 _PARAMETER_KINDS: dict[str, str] = {
     "annual_precip_in": "precip",

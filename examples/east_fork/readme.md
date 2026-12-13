@@ -4,6 +4,8 @@ Use the deterministic statistical study to check installation and compare two co
 
 The two PLET/RUSLE configurations exclude CPS 412. The earlier 35 ft grass buffer efficiencies described overland flow, while the CPS 412 costs described waterway construction. The [original buffer fractions and ranges](plet_rusle/reference/grass_buffer_efficiencies.csv) remain available for review without a CPS assignment. To model either practice, supply matching design assumptions, eligibility, costs and removal rates. See [practice definitions and evidence](../../docs/bundled_models/bmp_simulation.md#grassed-waterways-and-filter-strips).
 
+**What the outlet numbers cover.** All four studies model 2,563 parcels covering 38.03% of the domain. The export and TN reduction targets below refer to these modeled sources plus illustrative animal operations. Use the [matched source balance](delivery.md) to separate the effects of loading, treatment and sediment delivery.
+
 ## Uncertainty-informed water-quality planning tutorial
 
 **Start with the six-evaluation smoke study.** From the repository root, install the model and plotting dependencies with `python -m pip install -e ".[annual]"`. Choose a fresh output directory and run these two commands.
@@ -15,7 +17,7 @@ basin-bmp-report outputs/east_fork_smoke_study
 
 The first command runs both strategies. One allows up to 20 cover crop placements per inventory and the other allows 10. Each strategy file defines 12 possible realizations. The study generates and evaluates only the three inventory IDs selected in `evaluation.yaml` (1, 2 and 3). Scientific inputs and design assumptions are fixed while parcel placement can vary. Each inventory receives one evaluation of annual total nitrogen (TN), total phosphorus (TP) and total suspended solids (TSS) export at outlet `1`.
 
-The second command verifies the completed study and produces its report. Open `outputs/east_fork_smoke_study/report/decision_report.json` and compare each strategy's `decisions.targets` with `decisions.joint_budget_targets`. In the shipped, seeded example, both strategies meet the 100 kg/yr TN reduction target in all three evaluations. Adding the $20,000 budget changes the count to zero of three for the 20-placement strategy and two of three for the 10-placement strategy. Each outcome changes the fraction by one third. This is enough to check the meaning of the two measures.
+The second command verifies the completed study and produces its report. Open `outputs/east_fork_smoke_study/report/decision_report.json` and compare each strategy's `decisions.targets` with `decisions.joint_budget_targets`. For the 38.03% modeled area, both strategies meet the 100 kg/yr TN reduction target in all three evaluations. Adding the $20,000 budget changes the count to zero of three for the 20-placement strategy and two of three for the 10-placement strategy. Each outcome changes the fraction by one third. This is enough to check the meaning of the two measures.
 
 Open `report/figures/plot_index.json` under the same study directory to find the SVGs by plot type and see why a plot was skipped. The `budget` plot shows attainment at each specified investment level using the ordered placements in an inventory.
 
@@ -46,7 +48,7 @@ For a later analysis of retained responses, use a separate analysis YAML with `a
 
 ## Stochastic water-quality planning demonstration
 
-The full statistical study compares two questions. At the same mix of practices, what changes when the placement limit rises from 100 to 300? At the same limit of 300, what changes when all placements are cover crops? The mixed strategies give equal practice-selection weights to cover crops (CPS 340), no-till (329) and nutrient management (590). All three strategies use the 2,563-parcel East Fork landscape and draw costs from the local `bmp_cost.csv`.
+The full statistical study compares two questions. At the same mix of practices, what changes when the placement limit rises from 100 to 300? At the same limit of 300, what changes when all placements are cover crops? The mixed strategies give equal practice-selection weights to cover crops (CPS 340), no-till (329) and nutrient management (590). All three strategies retain the 2,563-parcel East Fork landscape, select among 2,433 eligible sites and draw costs from the local `bmp_cost.csv`.
 
 ```bash
 basin-bmp-run examples/east_fork/statistical/stochastic/study.yaml outputs/east_fork_study
@@ -110,11 +112,15 @@ All four studies include mass-based loading from illustrative animal feeding ope
 
 The four `formulation.yaml` files contain scientific settings only. Inventory design, selection and costs belong in the strategy inputs; execution and retention belong in the study. PLET/RUSLE also includes an alternative concentration-increment input under `plet_rusle/reference/`; see [alternative AFO configuration](../../docs/bundled_models/animal_feeding_operations.md#bundled-examples-and-inspection).
 
-With the development and annual extras installed, `python -m pytest scripts/test_water_quality_integration.py` checks common field and feedlot inventories across the bundled formulations and exercises generated and saved inventory sources through the common database workflow.
+With the development and annual extras installed, `python -m pytest scripts` checks the example data, eligibility, pathway splits, transport comparison and documentation. It also exercises generated and saved inventory sources through the common database workflow.
 
 ## Interpret the example results
 
-**Spatial scope and eligibility.** The 2,563 modeled parcels cover 49,230.36 ha of the 129,457.25 ha domain: **38.03%** after the same projection and clipping used by the runner. Their union and summed areas agree. Outlet exports aggregate these modeled parcel sources and the illustrative AFO additions; they do not supply a calibrated load budget for the entire domain. All four examples use uniform parcel-selection weights and parcel-to-outlet delivery coefficients of one. Every selected field practice is eligible on every modeled parcel, including the 128 parcels classified as pasture, forest or urban in the PLET inputs. Application to a watershed requires defensible eligibility, source coverage and delivery assumptions.
+**Spatial scope and eligibility.** After projection and clipping, 2,563 parcel sources occupy 49,230.36 ha of the 129,457.25 ha domain (38.03%). Their summed and union areas agree. Keep the remaining area outside the modeled source budget. Extrapolation would require evidence about the omitted sources and spatially matched observations.
+
+The [eligibility tables](eligibility.md) allow field practices on 2,433 crop-dominant hosts. The 76 pasture, 28 forest, 24 urban and two simulated feedlot hosts remain in the source and drainage network. The assumed full treated area on each eligible host can exceed actual crop area because the retained classification lacks within-parcel fractions. Regenerate inventories after any eligibility change.
+
+**Statistical pathways.** Each parcel and pollutant has one aggregate background draw. The [pathway inputs](statistical/pathways.md) allocate TN and TP to surface, shallow and deep subsurface flow in proportions of 30%, 40% and 30%. TSS uses surface flow alone. The new split preserves the total background sediment load and changes the mass exposed to surface treatment.
 
 **Fixed and stochastic assumptions.** The statistical background rates below come from `input_pollutant_load_rate` in the respective `parcels.gpkg` files, before AFO additions. The fixed values equal the stochastic medians, while the right-skewed distributions have larger means.
 
@@ -126,21 +132,10 @@ With the development and annual extras installed, `python -m pytest scripts/test
 
 These means integrate the piecewise linear inverse CDF: sum the trapezoid areas between the supplied percentile points from probability zero to one, matching the input sampler. They are distribution expectations, not estimated results from a particular run. Fixed cost components also differ from the centers of the stochastic cost inputs: each fixed component equals its stochastic `p05`. Cover crops total $95/ha in the fixed files; the stochastic components' `p50` values sum to $155/ha. Because components are sampled independently, that sum is not necessarily the median total cost. Comparing the fixed and stochastic studies therefore changes expected loading and costs as well as their variability.
 
-**PLET demonstration limitation.** Both packaged HUC files predate the
-[corrected workbook import](../../docs/bundled_models/model_overview.md#workbook-nutrient-chemistry).
-They use Table 7a groundwater values for runoff and explicit zeros for
-subsurface TN and TP. These HUC rows override NULL-pid parcel defaults.
-They also lack the [urban category table](../../docs/bundled_models/input_output_reference.md#urban-category-inputs),
-so these packages use single-curve runoff and inherited erosion factors on
-urban parcels. Rebuild and review the scientific inputs before interpreting
-nutrient or sediment loads. Set `load_generation.urban_method` to `categories`
-to require the new table. The opt-in workbook tests in
-`scripts/test_water_quality_integration.py` use temporary copies of the inputs.
-
-**Other PLET assumptions.** Their zero surface TSS concentration placeholders do not eliminate sediment export: the configured RUSLE calculation supplies TSS. Two of the 18 HUCs have rainfall-correction and runoff-day-fraction estimates whose row notes identify ambiguous reconstruction without independent verification. The stochastic HUC/input distributions are illustrative sensitivities, with shared draws within their configured scopes. They are not calibrated uncertainty distributions.
+**PLET/RUSLE inputs.** Both [rebuilt HUC packages](plet_rusle/rebuild.md) use Table 7 for nonurban surface nutrients and Table 7a for groundwater. Urban runoff and concentrations use nine categories on 24 parcels. Two HUCs covering 513 parcels retain ambiguous rainfall corrections. Stochastic ranges are illustrative. The four studies use a unit-delivery control. The separate [sediment delivery comparison](delivery.md) varies the fraction of RUSLE soil loss and associated nutrients delivered at HUC scale. Neither case establishes observed watershed export.
 
 The selected PLET cover-crop efficiencies remain fixed at 0.20 for surface TN, 0.07 for surface TP and 0.10 for surface TSS, including in the stochastic files where `Min`, `Mean` and `Max` coincide. Its stochastic outcomes reflect baseline inputs, failure, placement and cost variation. The `mixed` scientific-input source metadata describes that existing variability without claiming an empirical separation of aleatory and epistemic sources. A failed BMP retains the configured `bmp_fail_reduction` fraction of its sampled efficiency: 25% in the stochastic statistical study and 50% in the stochastic PLET study.
 
-**Decision targets and evaluation counts.** `baseline` and `scenario` are modeled exports in kg/yr; `change` is scenario minus baseline. Thus the stochastic statistical target of `-42000` requires at least a 42,000 kg/yr modeled reduction. The other three studies use `-100`. These decisions use `evaluation.yaml`; the separate `outlet_stats` rows supply TN mean/target references of 489,542/271,764 and TP references of 79,303/55,076 kg/yr. Those reference values neither replace the modeled baseline nor select the decision target.
+**Decision targets and evaluation counts.** The modeled 38.03% of the domain supplies the baseline and scenario exports in kg/yr. `change` is scenario minus baseline. Thus the stochastic statistical target of `-42000` requires at least a 42,000 kg/yr modeled reduction. The other three studies use `-100`. These decisions use `evaluation.yaml`; the separate `outlet_stats` rows supply TN mean/target references of 489,542/271,764 and TP references of 79,303/55,076 kg/yr. Those reference values neither replace the modeled baseline nor select the decision target.
 
 Each strategy in the larger statistical study has 100 physical inventories, reused across five parameter sets and two replicates: 1,000 scientific evaluations per strategy and 3,000 overall. Those are not 1,000 independent implementation plans per strategy. Shared inventories and parameter sets also preclude treating pooled attainment counts as independent Bernoulli trials for confidence intervals; see [uncertainty analysis](../../docs/uncertainty_analysis.md#summaries-and-finite-grid-variance-partition). The deterministic studies still vary parcel placement. Budget curves use the last affordable ordered prefix, rather than optimizing an arbitrary subset of practices.
