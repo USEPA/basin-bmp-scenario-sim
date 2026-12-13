@@ -10,23 +10,24 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         stack:
-          - {python: '3.10', pandas: '2.2.*'}
-          - {python: '3.12', pandas: '2.3.*'}
+          - {python: '3.10', pandas: '2.2'}
+          - {python: '3.12', pandas: '2.3'}
+          - {python: '3.12', pandas: '3'}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.stack.python }}
-      - run: python -m pip install -e ".[annual,dev]" "pandas==${{ matrix.stack.pandas }}"
+      - run: python -m pip install -e ".[annual,dev]" "pandas==${{ matrix.stack.pandas }}.*"
       - run: python -m pip check
       - run: python -m pip freeze
-      - run: python -m pytest tests scripts/test_documentation.py scripts/test_water_quality_integration.py --junitxml=test-results.xml
+      - run: python -m pytest tests scripts --junitxml=test-results.xml
       - run: python scripts/check_docstrings.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: tests-${{ matrix.os }}-python-${{ matrix.stack.python }}
+          name: tests-${{ matrix.os }}-python-${{ matrix.stack.python }}-pandas-${{ matrix.stack.pandas }}
           path: test-results.xml
           if-no-files-found: error
   build-wheel:

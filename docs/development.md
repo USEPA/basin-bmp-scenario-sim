@@ -667,8 +667,9 @@ unfinished host remains pending; mismatched or changed complete evidence fails.
 
 Inspect `installed-wheel-Linux`, `installed-wheel-Windows` and
 `architecture-release-readiness` alongside the regression-matrix artifacts.
-The matrix checks its two configured Python/pandas combinations, documentation,
-water-quality integration and docstrings. The readiness JSON covers evaluator
+The matrix checks three Python/pandas combinations on both hosts, including
+the complete script suite, water-quality integration and docstrings.
+The readiness JSON covers evaluator
 evidence; acceptance of the whole change also requires the regression jobs to
 succeed. Workflow configuration alone does not establish a Windows or Linux
 result; inspect the actual completed run and its artifacts.

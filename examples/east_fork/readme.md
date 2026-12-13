@@ -6,6 +6,9 @@ The two PLET/RUSLE configurations exclude CPS 412. The earlier 35 ft grass buffe
 
 **What the outlet numbers cover.** All four studies model 2,563 parcels covering 38.03% of the domain. The export and TN reduction targets below refer to these modeled sources plus illustrative animal operations. Use the [matched source balance](delivery.md) to separate the effects of loading, treatment and sediment delivery.
 
+See [scientific verification](verification.md) for matched field comparisons,
+independent calculations and Monte Carlo uncertainty in target attainment.
+
 ## Uncertainty-informed water-quality planning tutorial
 
 **Start with the six-evaluation smoke study.** From the repository root, install the model and plotting dependencies with `python -m pip install -e ".[annual]"`. Choose a fresh output directory and run these two commands.
