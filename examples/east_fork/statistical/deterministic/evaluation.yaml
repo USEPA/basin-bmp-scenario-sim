@@ -1,0 +1,56 @@
+# Shared scientific uncertainty experiment for this model formulation.
+schema_version: 1
+evaluation_base_seed: 901
+factory: basin_bmp_sim.science.annual.evaluator:create_evaluator
+input_files:
+  model_config: formulation.yaml
+parameters:
+  feedlot_practice_codes:
+  - 313
+# Outlet 1 covers 2,563 modeled parcel sources (38.03% of domain area) plus AFOs.
+metrics:
+- name: TN_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+- name: TP_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+- name: TSS_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+experiment:
+  parameter_sets: 1
+  replicates: 1
+  inventory_ids:
+  - 1
+  - 2
+  - 3
+# Illustrative change in exports from those same sources, covering 38.03% of the domain.
+targets:
+- name: nitrogen_reduction
+  metric: TN_export
+  location: '1'
+  quantity: change
+  operator: <=
+  threshold: -100
+trajectory:
+  budgets_usd:
+  - 0
+  - 5000
+  - 10000
+  - 15000
+  - 20000
+  - 25000
+  sample_size: 12

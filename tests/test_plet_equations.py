@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from src.constants import TON_PER_ACRE_TO_KG_PER_HA
-from src.plet_rusle import (
-    plet_annual_infiltration_in,
-    plet_annual_surface_runoff_in,
-    plet_runoff_depth_in,
-    rusle_sediment_load_rate_kg_ha_yr,
-)
+from basin_bmp_sim.common.units import TON_PER_ACRE_TO_KG_PER_HA
+from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
+from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in, plet_runoff_depth_in
+from basin_bmp_sim.science.sediment.rusle_delivery import rusle_sediment_load_rate_kg_ha_yr
 
 
 def test_plet_runoff_matches_hand_calculation() -> None:
@@ -135,7 +132,13 @@ def test_avg_rain_direct_input_is_authoritative_when_legacy_inputs_also_exist() 
 
 @pytest.mark.parametrize("sdr", [0.0, 0.4, 1.0])
 def test_rusle_sediment_load_rate_matches_hand_calculation(sdr: float) -> None:
-    """Verify R*K*LS*C*P, SDR, unit conversion, and delivery multipliers."""
+    """Verify R*K*LS*C*P, SDR, unit conversion, and delivery multipliers.
+
+    Parameters
+    ----------
+    sdr : float
+        Sdr selected by the parameterized test.
+    """
     params = {
         "r": 100.0,
         "k": 0.20,

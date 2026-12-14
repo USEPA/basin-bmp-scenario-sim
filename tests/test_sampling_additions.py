@@ -1,25 +1,34 @@
+"""Regression tests for sampling additions."""
+
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from src.sampling import (
-    _piecewise_quantile_sample,
-    _sample_from_stats,
-    _trunc_normal,
-)
+from basin_bmp_sim.common.sampling import _piecewise_quantile_sample
+from basin_bmp_sim.common.sampling import _sample_from_stats
+from basin_bmp_sim.common.sampling import _trunc_normal
 
 
 class DummySampler:
+    """Test double implementing Dummy Sampler."""
     _trunc_normal = _trunc_normal
     _piecewise_quantile_sample = _piecewise_quantile_sample
     _sample_from_stats = _sample_from_stats
 
     def __init__(self, seed: int = 123) -> None:
+        """Initialize the test double and its stored inputs.
+
+        Parameters
+        ----------
+        seed : int, optional
+            Seed selecting the reproducible random sequence. Defaults to ``123``.
+        """
         self.rng = np.random.default_rng(seed)
 
 
 def test_trunc_normal_sd_zero_returns_mean_within_support() -> None:
+    """Verify trunc normal sd zero returns mean within support."""
     sampler = DummySampler(seed=1)
 
     out = sampler._trunc_normal(mean=2.5, sd=0.0, low=2.0, high=3.0, size=4)
@@ -29,6 +38,7 @@ def test_trunc_normal_sd_zero_returns_mean_within_support() -> None:
 
 
 def test_trunc_normal_sd_zero_outside_support_raises() -> None:
+    """Verify trunc normal sd zero outside support raises."""
     sampler = DummySampler(seed=1)
 
     with pytest.raises(ValueError, match="support|bound|outside"):
@@ -36,6 +46,7 @@ def test_trunc_normal_sd_zero_outside_support_raises() -> None:
 
 
 def test_trunc_normal_respects_explicit_bounds() -> None:
+    """Verify trunc normal respects explicit bounds."""
     sampler = DummySampler(seed=7)
 
     samples = sampler._trunc_normal(mean=0.5, sd=0.75, low=0.0, high=1.0, size=500)
@@ -47,6 +58,7 @@ def test_trunc_normal_respects_explicit_bounds() -> None:
 
 
 def test_piecewise_quantile_sample_with_min_p50_max_stays_in_support() -> None:
+    """Verify piecewise quantile sample with min p50 max stays in support."""
     sampler = DummySampler(seed=4)
 
     cols = {"min": 10.0, "p50": 20.0, "max": 30.0}
@@ -60,6 +72,7 @@ def test_piecewise_quantile_sample_with_min_p50_max_stays_in_support() -> None:
 
 
 def test_piecewise_quantile_sample_with_named_aliases_stays_in_support() -> None:
+    """Verify piecewise quantile sample with named aliases stays in support."""
     sampler = DummySampler(seed=9)
 
     cols = {"minimum": -4.0, "p50": -1.0, "maximum": 2.0}
@@ -72,6 +85,7 @@ def test_piecewise_quantile_sample_with_named_aliases_stays_in_support() -> None
 
 
 def test_sample_from_stats_uses_uniform_when_only_min_and_max_are_present() -> None:
+    """Verify sample from stats uses uniform when only min and max are present."""
     sampler = DummySampler(seed=5)
 
     samples = np.array(
@@ -84,6 +98,7 @@ def test_sample_from_stats_uses_uniform_when_only_min_and_max_are_present() -> N
 
 
 def test_sample_from_stats_min_mean_max_without_sd_uses_bounded_sampling() -> None:
+    """Verify sample from stats min mean max without sd uses bounded sampling."""
     sampler = DummySampler(seed=11)
 
     samples = np.array(
@@ -102,6 +117,7 @@ def test_sample_from_stats_min_mean_max_without_sd_uses_bounded_sampling() -> No
 
 
 def test_sample_from_stats_accepts_mean_average_avg_aliases() -> None:
+    """Verify sample from stats accepts mean average avg aliases."""
     sampler = DummySampler(seed=8)
 
     a = sampler._sample_from_stats({"average": 5.0, "sd": 0.0}, kind="nonnegative")
@@ -112,6 +128,7 @@ def test_sample_from_stats_accepts_mean_average_avg_aliases() -> None:
 
 
 def test_sample_from_stats_accepts_p0_and_p100_aliases() -> None:
+    """Verify sample from stats accepts p0 and p100 aliases."""
     sampler = DummySampler(seed=3)
 
     samples = np.array(
@@ -131,6 +148,7 @@ def test_sample_from_stats_accepts_p0_and_p100_aliases() -> None:
 
 
 def test_sample_from_stats_invalid_fixed_value_outside_domain_is_rejected() -> None:
+    """Verify sample from stats invalid fixed value outside domain is rejected."""
     sampler = DummySampler(seed=1)
 
     with pytest.raises(ValueError, match="allowed physical domain"):
@@ -141,6 +159,7 @@ def test_sample_from_stats_invalid_fixed_value_outside_domain_is_rejected() -> N
 
 
 def test_sample_from_stats_rejects_insufficient_statistics() -> None:
+    """Verify sample from stats rejects insufficient statistics."""
     sampler = DummySampler(seed=1)
 
     with pytest.raises(ValueError, match="Insufficient distribution statistics"):
@@ -151,6 +170,7 @@ def test_sample_from_stats_rejects_insufficient_statistics() -> None:
 
 
 def test_sample_from_stats_fraction_uniform_support_within_domain_stays_in_bounds() -> None:
+    """Verify sample from stats fraction uniform support within domain stays in bounds."""
     sampler = DummySampler(seed=12)
 
     draws = np.array(
@@ -164,6 +184,7 @@ def test_sample_from_stats_fraction_uniform_support_within_domain_stays_in_bound
 
 
 def test_sample_from_stats_efficiency_allows_negative_values_but_not_above_one() -> None:
+    """Verify sample from stats efficiency allows negative values but not above one."""
     sampler = DummySampler(seed=2)
 
     negative_value = sampler._sample_from_stats({"value": -0.4}, kind="efficiency")
@@ -174,6 +195,7 @@ def test_sample_from_stats_efficiency_allows_negative_values_but_not_above_one()
 
 
 def test_sample_from_stats_seeded_sampling_is_reproducible() -> None:
+    """Verify sample from stats seeded sampling is reproducible."""
     s1 = DummySampler(seed=99)
     s2 = DummySampler(seed=99)
 
@@ -190,6 +212,7 @@ def test_sample_from_stats_seeded_sampling_is_reproducible() -> None:
 
 
 def test_sample_from_stats_respects_explicit_bounds_over_broader_physical_domain() -> None:
+    """Verify sample from stats respects explicit bounds over broader physical domain."""
     sampler = DummySampler(seed=23)
 
     samples = np.array(
@@ -207,6 +230,7 @@ def test_sample_from_stats_respects_explicit_bounds_over_broader_physical_domain
 
 
 def test_sample_from_stats_with_cross_zero_efficiency_distribution_keeps_both_signs() -> None:
+    """Verify sample from stats with cross zero efficiency distribution keeps both signs."""
     sampler = DummySampler(seed=44)
     stats = {"min": -0.30, "mean": -0.05, "max": 0.20}
 

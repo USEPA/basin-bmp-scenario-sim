@@ -1,31 +1,15 @@
 #!/usr/bin/env python3
-"""Compare model outputs against a raw PLET/RUSLE baseline using canonical repo equations.
+"""Compare annual evaluator diagnostics with canonical PLET/RUSLE equations.
 
-This script builds one scenario per BMP (CPS) where exactly one BMP is placed on
-one selected parcel, then compares:
-
-- model parcel loads from parcels/s1.parquet
-- baseline pathway loads computed with the repo's canonical
-  calculate_plet_pathway_load_rates(...)
-- final loads reconstructed by subtracting canonical realized BMP removed mass
-  from bmps/s1.parquet after converting BMP mass to parcel load-rate basis
-
-Why this version
-----------------
-The repo snapshot shows the canonical PLET/RUSLE pathway implementation in
-calculate_plet_pathway_load_rates(...). That function computes:
-
-- surface nutrient load = runoff concentration * annual runoff volume
-  + sediment-bound nutrient contribution
-- subsurface nutrient load = groundwater concentration * annual infiltration volume
-- TSS surface load = RUSLE sediment load when RUSLE is available
-
-Using that function avoids residual mismatch from hand-coded runoff formulas.
-See the canonical implementation and tests in the snapshot.  
+For each practice, generate a fixed one-BMP inventory on the selected parcel,
+evaluate it with the annual scientific evaluator, and compare its initial and
+final parcel loads with explicit pathway and BMP mass-accounting calculations.
+The diagnostic tables come from the same scientific realization as its metric
+values and are written as CSV files for inspection.
 
 Usage
 -----
-python compare_plet_appendix_c_independent.py --base-config examples/east_fork/inputs/config/east_fork_plet.yaml
+python utils/compare_plet_appendix_c.py --base-config examples/east_fork/plet_rusle/deterministic/formulation.yaml
 """
 
 from __future__ import annotations
@@ -46,13 +30,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.input_config import load_and_validate_all, normalize_config, resolve_config_paths
-from src.logging_utils import make_logger
-from src.model import Model
-from src.plet_rusle import (
-    calculate_plet_pathway_load_rates,
-    calculate_load_diagnostics,
-)
+from basin_bmp_sim.config.annual.inputs import load_and_validate_all
+from basin_bmp_sim.config.annual.settings import normalize_config, resolve_config_paths
+from basin_bmp_sim.common.logging import make_logger
+from basin_bmp_sim.bmp_generation.strategy import BMPStrategy
+from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
+from basin_bmp_sim.science.annual.evaluator import evaluate_annual_inventory
+from basin_bmp_sim.science.formulations.plet_rusle.diagnostics import calculate_load_diagnostics
+from basin_bmp_sim.science.formulations.plet_rusle.pathway_loads import calculate_plet_pathway_load_rates
 
 INCH_OVER_HA_TO_LITERS = 254_000.0
 
@@ -92,6 +77,13 @@ class ScenarioComparison:
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line options for the PLET reference comparison.
+
+    Returns
+    -------
+    argparse.Namespace
+        Validated argument values for the command-line workflow.
+    """
     p = argparse.ArgumentParser(
         description="Model-aligned raw Appendix C audit for plet_rusle using canonical repo pathway equations."
     )
@@ -119,12 +111,38 @@ def parse_args() -> argparse.Namespace:
 
 
 def _load_yaml(path: Path) -> Dict[str, Any]:
+    """Load the annual model configuration from YAML.
+
+    Parameters
+    ----------
+    path : Path
+        Annual formulation YAML whose top-level setting names are
+        normalized.
+
+    Returns
+    -------
+    dict
+        Configuration mapping with lowercase top-level keys.
+    """
     with path.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     return {str(k).lower(): v for k, v in cfg.items()}
 
 
 def _normalize_pid(value: Any) -> str:
+    """Normalize a parcel identifier for matching scientific input rows.
+
+    Parameters
+    ----------
+    value : object
+        Raw parcel ID; finite integral numeric IDs are normalized to integer
+        strings.
+
+    Returns
+    -------
+    str
+        Normalized identifier or category suitable for matching and output.
+    """
     text = str(value).strip()
     if text == "":
         raise ValueError("PID cannot be empty")
@@ -138,6 +156,20 @@ def _normalize_pid(value: Any) -> str:
 
 
 def _safe_token(value: Any) -> str:
+    """Replace filename-unsafe characters in an output token.
+
+    Parameters
+    ----------
+    value : object
+        Identifier to embed in a filesystem component after character
+        replacement.
+
+    Returns
+    -------
+    str
+        Text retaining alphanumeric characters, hyphens, underscores and
+        periods, with other characters replaced by underscores.
+    """
     return "".join(
         ch if ch.isalnum() or ch in {"-", "_", "."} else "_"
         for ch in str(value)
@@ -145,6 +177,20 @@ def _safe_token(value: Any) -> str:
 
 
 def _select_pid(data: Mapping[str, Any], requested_pid: Optional[str]) -> str:
+    """Choose a requested or available parcel for the PLET comparison.
+
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Prepared annual model inputs and parcel tables.
+    requested_pid : Optional[str]
+        Parcel identifier selected for the PLET comparison.
+
+    Returns
+    -------
+    str
+        Normalized requested ID, or the first model parcel when no ID was requested.
+    """
     parcels = data["parcels"]
     parcel_ids = {_normalize_pid(pid) for pid in parcels["pid"].tolist()}
     if requested_pid is not None:
@@ -154,14 +200,29 @@ def _select_pid(data: Mapping[str, Any], requested_pid: Optional[str]) -> str:
         if pid not in parcel_ids:
             raise ValueError(f"Parcel pid={pid} is not present in the validated parcels input")
         return pid
-    selection = data["parcel_p"]
-    eligible = selection.loc[selection["probability"] > 0, "pid"]
-    if eligible.empty:
-        raise ValueError("The validated parcel selection has no positive-probability parcels")
-    return _normalize_pid(eligible.iloc[0])
+    if parcels.empty:
+        raise ValueError("The validated scientific domain contains no parcels")
+    return _normalize_pid(parcels.iloc[0]["pid"])
 
 
 def _as_float(value: Any, default: float = 0.0) -> float:
+    """Convert an input to a non-NaN float or use the supplied fallback.
+
+    Parameters
+    ----------
+    value : object
+        Input to float conversion; None, conversion failures and NaN use the
+        fallback.
+    default : float
+        Fallback numeric value used when the requested source value is
+        absent.
+
+    Returns
+    -------
+    float
+        Converted non-NaN value, including infinity if supplied; default for
+        absent, invalid or NaN inputs.
+    """
     if value is None:
         return default
     try:
@@ -174,6 +235,26 @@ def _as_float(value: Any, default: float = 0.0) -> float:
 
 
 def _first_present_float(row: Mapping[str, Any], candidates: Sequence[str], default: float = 0.0) -> float:
+    """Select the first available numeric field from a realized input row.
+
+    Parameters
+    ----------
+    row : Mapping[str, Any]
+        One scientific input row containing identifiers and numeric
+        specifications.
+    candidates : Sequence[str]
+        Field names inspected in order until one converts to a non-NaN
+        float.
+    default : float
+        Fallback numeric value used when the requested source value is
+        absent.
+
+    Returns
+    -------
+    float
+        First successfully converted non-NaN value, or default when no
+        candidate qualifies.
+    """
     for c in candidates:
         if c in row:
             val = row.get(c)
@@ -191,6 +272,24 @@ def _runtime_concentrations(
     pollutants: Sequence[str],
     column_prefix: str,
 ) -> Dict[str, float]:
+    """Read realized pathway concentrations in pollutant order.
+
+    Parameters
+    ----------
+    row : Mapping[str, Any]
+        One scientific input row containing identifiers and numeric
+        specifications.
+    pollutants : Sequence[str]
+        Pollutant identifiers in the scientific response ordering.
+    column_prefix : str
+        Prefix identifying scientific concentration columns in the realized
+        input row.
+
+    Returns
+    -------
+    dict of str to float
+        Realized pathway concentrations indexed by pollutant.
+    """
     concentrations: Dict[str, float] = {}
     for pollutant in pollutants:
         if pollutant == "TSS":
@@ -206,24 +305,45 @@ def _runtime_concentrations(
 def _single_cps_config(
     base_cfg: Mapping[str, Any],
     cps: int,
-    scenario_out: Path,
 ) -> Dict[str, Any]:
+    """Copy the annual configuration for one isolated practice run.
+
+    Parameters
+    ----------
+    base_cfg : Mapping[str, Any]
+        Base annual model configuration copied for the individual-practice
+        run.
+    cps : int
+        Conservation practice code evaluated in this comparison.
+
+    Returns
+    -------
+    dict
+        Copied scientific configuration restricted to the requested practice.
+    """
     cfg = dict(base_cfg)
     cfg["cps"] = [int(cps)]
-    cfg["n_scenarios"] = 1
-    cfg["bmp_limit_n"] = 1
-    cfg.pop("bmp_limit_usd", None)
     cfg["bmp_fail_rate"] = 0.0
-    cfg["random_seed"] = 42
-    cfg["verbose"] = False
-    cfg["parallel"] = {"n_jobs": 1}
-    cfg["outputs"] = str(scenario_out)
     return cfg
 
 
 def _extract_realized_parameters(
     row: Mapping[str, Any],
 ) -> Tuple[Dict[str, float], Dict[str, float]]:
+    """Extract hydrologic and erosion coefficients from a realized parcel row.
+
+    Parameters
+    ----------
+    row : Mapping[str, Any]
+        One scientific input row containing identifiers and numeric
+        specifications.
+
+    Returns
+    -------
+    tuple of dict of str to float
+        Canonical hydrologic/erosion coefficients and a separate mapping of
+        realized inputs retained for diagnostics.
+    """
     params: Dict[str, float] = {}
 
     params["annual_precip_in"] = _first_present_float(row, ["initial_annual_precip_in"], 0.0)
@@ -280,6 +400,21 @@ def _extract_model_initial_pathways(
     row: Mapping[str, Any],
     pollutants: Sequence[str],
 ) -> Tuple[Dict[str, float], Dict[str, float]]:
+    """Read initial parcel loads for each pollutant and pathway.
+
+    Parameters
+    ----------
+    row : Mapping[str, Any]
+        One scientific input row containing identifiers and numeric
+        specifications.
+    pollutants : Sequence[str]
+        Pollutant identifiers in the scientific response ordering.
+
+    Returns
+    -------
+    tuple of dict
+        Initial surface and subsurface load mappings indexed by pollutant.
+    """
     surface: Dict[str, float] = {}
     subsurface: Dict[str, float] = {}
 
@@ -292,6 +427,20 @@ def _extract_model_initial_pathways(
 
 
 def _parcel_area_ha_from_data(data: Mapping[str, Any], pid: str) -> float:
+    """Read the selected parcel area in hectares.
+
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Prepared annual model inputs and parcel tables.
+    pid : str
+        Parcel identifier selected for the PLET comparison.
+
+    Returns
+    -------
+    float
+        Parcel area in hectares.
+    """
     parcels_src = data.get("parcels")
     if parcels_src is None:
         raise KeyError("data does not contain 'parcels'")
@@ -307,6 +456,21 @@ def _parcel_area_ha_from_data(data: Mapping[str, Any], pid: str) -> float:
 
 
 def _pct_diff(a: float, b: float) -> float:
+    """Calculate absolute percentage discrepancy relative to the model value.
+
+    Parameters
+    ----------
+    a : float
+        Model value whose absolute magnitude supplies the denominator.
+    b : float
+        Reconstructed reference value compared against the model value.
+
+    Returns
+    -------
+    float
+        Absolute percentage difference, 100 * abs(b - a) / max(abs(a),
+        1e-12).
+    """
     denom = max(abs(a), 1.0e-12)
     return abs(b - a) / denom * 100.0
 
@@ -317,6 +481,26 @@ def _canonical_raw_pathways(
     groundwater_conc: Mapping[str, float],
     pollutants: Sequence[str],
 ) -> Tuple[Dict[str, float], Dict[str, float], Dict[str, float]]:
+    """Calculate canonical pathway loads from realized PLET coefficients.
+
+    Parameters
+    ----------
+    params : Mapping[str, float]
+        Realized hydrologic and erosion coefficients in the canonical
+        PLET/RUSLE units.
+    runoff_conc : Mapping[str, float]
+        Runoff pollutant concentrations in mg/L, keyed by pollutant.
+    groundwater_conc : Mapping[str, float]
+        Groundwater pollutant concentrations in mg/L, keyed by pollutant.
+    pollutants : Sequence[str]
+        Pollutant identifiers in the scientific response ordering.
+
+    Returns
+    -------
+    tuple of dict of str to float
+        Surface and subsurface pollutant load rates in kg/ha/year, followed
+        by hydrologic and concentration diagnostics.
+    """
     loads = calculate_plet_pathway_load_rates(
         params,
         runoff_conc,
@@ -358,10 +542,32 @@ def _run_one_cps(
     root_out: Path,
     debug: bool = False,
 ) -> ScenarioComparison:
+    """Run one practice and compare realized loads with canonical PLET equations.
+
+    Parameters
+    ----------
+    base_cfg : Dict[str, Any]
+        Base annual model configuration copied for the individual-practice
+        run.
+    cps : int
+        Conservation practice code evaluated in this comparison.
+    pid : str
+        Parcel identifier selected for the PLET comparison.
+    root_out : Path
+        Output directory for the isolated annual comparison run.
+    debug : bool
+        Whether to enable detailed model diagnostics during the comparison.
+
+    Returns
+    -------
+    ScenarioComparison
+        Realized model/reference loads, BMP mass accounting, discrepancy
+        diagnostics and the scenario output directory.
+    """
     scenario_out = root_out / f"pid_{_safe_token(pid)}" / f"cps_{int(cps)}"
     scenario_out.mkdir(parents=True, exist_ok=True)
 
-    cfg = _single_cps_config(base_cfg, cps, scenario_out)
+    cfg = _single_cps_config(base_cfg, cps)
 
     logger, _ = make_logger(scenario_out, verbose=False, console=False)
     data = load_and_validate_all(cfg, logger)
@@ -372,22 +578,27 @@ def _run_one_cps(
     ):
         raise ValueError("This comparison requires load_generation.mode = 'plet_rusle'.")
 
-    data["parcel_p"] = pd.DataFrame(
-        [{"pid": int(pid), "probability": 1.0}]
+    prepared = PreparedAnnualInputs.from_loaded(cfg, data, logger)
+    parcels = []
+    for _, row in data["parcels"].iterrows():
+        parcel_id = _normalize_pid(row["pid"])
+        parcels.append({"pid": parcel_id, "area_ha": float(row["area_ha"]),
+                        "perim_m": float(row["perim_m"]),
+                        "downstream_pid": data["parcel_down_map"].get(parcel_id),
+                        "weight": float(parcel_id == str(pid)),
+                        "eligible_cps": [int(cps)] if parcel_id == str(pid) else []})
+    strategy = BMPStrategy({"schema_version": 1, "base_seed": 42,
+                            "n_realizations": 1, "max_placements": 1,
+                            "complete_landscape": True, "deterministic_design": True,
+                            "practices": [{"cps": int(cps), "weight": 1}], "parcels": parcels})
+    inventory = strategy.generate(1, strategy.worker_seed(1))
+    _, _, diagnostics = evaluate_annual_inventory(
+        cfg, prepared, inventory, np.random.default_rng(42), logger, diagnostics=True,
     )
-    model = Model(cfg, data, logger)
-    model.run_all_scenarios()
-
-    bmps_path = scenario_out / "bmps" / "s1.parquet"
-    parcels_path = scenario_out / "parcels" / "s1.parquet"
-    lp_path = scenario_out / "load_parameters" / "s1.parquet"
-
-    if not bmps_path.exists() or not parcels_path.exists() or not lp_path.exists():
-        raise RuntimeError(f"Expected output files not found for cps={cps} in {scenario_out}")
-
-    bmps = pd.read_parquet(bmps_path)
-    parcels = pd.read_parquet(parcels_path)
-    lp = pd.read_parquet(lp_path)
+    tables = {name: pd.DataFrame(rows) for name, rows in diagnostics["tables"].items()}
+    for name, table in tables.items():
+        table.to_csv(scenario_out / f"{name}.csv", index=False)
+    bmps, parcels, lp = (tables[name] for name in ("bmps", "parcels", "load_parameters"))
 
     if bmps.empty:
         raise RuntimeError(f"No BMP records found for cps={cps}")
@@ -550,6 +761,7 @@ def _run_one_cps(
 
 
 def main() -> None:
+    """Compare one model run with canonical PLET reference calculations."""
     args = parse_args()
 
     base_cfg_path = Path(args.base_config).resolve()
@@ -558,18 +770,23 @@ def main() -> None:
 
     base_cfg = normalize_config(_load_yaml(base_cfg_path))
     resolve_config_paths(base_cfg, base_cfg_path)
+    # This diagnostic compares background field equations, not AFO additions.
+    feedlot_codes = set(base_cfg.pop("feedlot_bmp_cps", []) or [])
+    base_cfg["cps"] = [c for c in base_cfg["cps"] if c not in feedlot_codes]
+    base_cfg.pop("animal_operations", None)
+    base_cfg.pop("manure_loading", None)
 
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     logger, _ = make_logger(out_dir, verbose=False, console=False)
-    selection_data = load_and_validate_all(base_cfg, logger)
+    scientific_data = load_and_validate_all(base_cfg, logger)
     if (
-        str(selection_data.get("load_generation", {}).get("mode", "")).strip().lower()
+        str(scientific_data.get("load_generation", {}).get("mode", "")).strip().lower()
         != "plet_rusle"
     ):
         raise ValueError("This comparison requires load_generation.mode = 'plet_rusle'.")
-    pid = _select_pid(selection_data, args.pid)
+    pid = _select_pid(scientific_data, args.pid)
 
     cps_values = [int(x) for x in base_cfg.get("cps", [])]
     if not cps_values:

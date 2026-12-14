@@ -1,0 +1,1668 @@
+{
+  "result_schema_version": 2,
+  "run_type": "ensemble",
+  "backend": "native",
+  "seed_policy": "numpy-seedsequence-spawn-uint64-v1",
+  "base_seed": 12345,
+  "first_scenario_id": 1,
+  "n_scenarios": 4,
+  "index_manifest": {
+    "bmp_cps": [
+      340,
+      412,
+      656
+    ],
+    "exchange_schema_version": 2,
+    "outlet_oids": [
+      "O1"
+    ],
+    "parcel_ids": [
+      "P1"
+    ],
+    "pathway_names": [
+      "surface",
+      "subsurface"
+    ],
+    "pollutants": [
+      "TN",
+      "TP",
+      "TSS"
+    ],
+    "schema_version": 1
+  },
+  "statistics": {
+    "bmp_count": {
+      "mean": 3.0,
+      "std_population": 0.0,
+      "min": 3.0,
+      "max": 3.0,
+      "p05": 3.0,
+      "median": 3.0,
+      "p95": 3.0
+    },
+    "total_cost_usd": {
+      "mean": 217.43629364854172,
+      "std_population": 7.327284769648675,
+      "min": 205.21311824704688,
+      "max": 224.42762320135427,
+      "p05": 207.26195766686035,
+      "median": 220.05221657288288,
+      "p95": 223.94833753614546
+    },
+    "outlet_removed_mass_kg": {
+      "shape": [
+        3,
+        1
+      ],
+      "mean": [
+        19.50832358231244,
+        5.325202726200122,
+        756.9983873470733
+      ],
+      "std_population": [
+        0.48633490750172065,
+        0.20461078187417953,
+        22.895378019041203
+      ],
+      "min": [
+        18.887210248733275,
+        5.063887976105484,
+        727.7579928255027
+      ],
+      "max": [
+        20.09260387018665,
+        5.571021080366258,
+        784.504778218074
+      ],
+      "p05": [
+        18.933589411356646,
+        5.083400613550707,
+        729.94140274342
+      ],
+      "median": [
+        19.526740105164915,
+        5.332950924164373,
+        757.8653891723582
+      ],
+      "p95": [
+        20.057274621274768,
+        5.556157361699585,
+        782.8415693953276
+      ]
+    },
+    "baseline_load_rate_kg_ha_yr": {
+      "shape": [
+        1,
+        3
+      ],
+      "mean": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "std_population": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "min": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "max": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "p05": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "median": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "p95": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ]
+    },
+    "current_load_rate_kg_ha_yr": {
+      "shape": [
+        1,
+        3
+      ],
+      "mean": [
+        17.06299928830573,
+        9.092100660328475,
+        588.0230000862742
+      ],
+      "std_population": [
+        0.48633490750172065,
+        0.20461078187417953,
+        22.895378019041203
+      ],
+      "min": [
+        16.478719000431518,
+        8.846282306162339,
+        560.5166092152734
+      ],
+      "max": [
+        17.684112621884893,
+        9.353415410423112,
+        617.2633946078447
+      ],
+      "p05": [
+        16.5140482493434,
+        8.861146024829011,
+        562.1798180380198
+      ],
+      "median": [
+        17.044582765453253,
+        9.084352462364222,
+        587.1559982609892
+      ],
+      "p95": [
+        17.637733459261522,
+        9.333902772977888,
+        615.0799846899274
+      ]
+    }
+  },
+  "scenario_summaries": [
+    {
+      "scenario_id": 1,
+      "worker_seed": 13729193726644583001,
+      "bmp_count": 3,
+      "total_cost_usd": 224.42762320135427,
+      "outlet_removed_mass_kg": [
+        19.857075544107428,
+        5.471929622588439,
+        773.416719399765
+      ]
+    },
+    {
+      "scenario_id": 2,
+      "worker_seed": 1541481317522987174,
+      "bmp_count": 3,
+      "total_cost_usd": 205.21311824704688,
+      "outlet_removed_mass_kg": [
+        18.887210248733275,
+        5.063887976105484,
+        727.7579928255027
+      ]
+    },
+    {
+      "scenario_id": 3,
+      "worker_seed": 16509573094957701944,
+      "bmp_count": 3,
+      "total_cost_usd": 218.87204771247013,
+      "outlet_removed_mass_kg": [
+        20.09260387018665,
+        5.571021080366258,
+        784.504778218074
+      ]
+    },
+    {
+      "scenario_id": 4,
+      "worker_seed": 4737044581125315645,
+      "bmp_count": 3,
+      "total_cost_usd": 221.23238543329563,
+      "outlet_removed_mass_kg": [
+        19.196404666222403,
+        5.193972225740307,
+        742.3140589449512
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "result_schema_version": 1,
+      "backend": "native",
+      "scenario_id": 1,
+      "worker_seed": 13729193726644583001,
+      "index_manifest": {
+        "bmp_cps": [
+          340,
+          412,
+          656
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "current_load_rate_kg_ha_yr": [
+        16.71424732651074,
+        8.945373763940157,
+        571.6046680335824
+      ],
+      "outlet_removed_mass_kg": [
+        19.857075544107428,
+        5.471929622588439,
+        773.416719399765
+      ],
+      "bmp_responses": [
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 74.42762320135427,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 74.42762320135427,
+          "outlet_removed_kg": [
+            [
+              14.628061435309085
+            ],
+            [
+              3.49459784663215
+            ],
+            [
+              538.008554973339
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 1,
+            "cps": 340,
+            "cps_name": "Cover Crop",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 74.42762320135427,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 14.628061435309084,
+            "direct_bmp_removed_TP_kg_yr": 3.494597846632149,
+            "direct_bmp_removed_TSS_kg_yr": 538.008554973339,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 36.57132287061817,
+            "treated_baseline_mass_TN_kg": 36.57132287061817,
+            "removed_mass_TN_kg": 14.628061435309084,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.3999872109373829,
+            "overall_reduction_fraction_TN": 0.3999872109373829,
+            "baseline_mass_TP_kg": 14.417303386528596,
+            "treated_baseline_mass_TP_kg": 14.417303386528596,
+            "removed_mass_TP_kg": 3.494597846632149,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.2423891453860554,
+            "overall_reduction_fraction_TP": 0.2423891453860554,
+            "baseline_mass_TSS_kg": 1345.0213874333474,
+            "treated_baseline_mass_TSS_kg": 1345.0213874333474,
+            "removed_mass_TSS_kg": 538.008554973339,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.4,
+            "overall_reduction_fraction_TSS": 0.4
+          }
+        },
+        {
+          "cps": 656,
+          "host_parcel_index": 0,
+          "cost_usd": 80.0,
+          "bmp_count": 2,
+          "cumulative_cost_usd": 154.42762320135427,
+          "outlet_removed_kg": [
+            [
+              18.285076794136355
+            ],
+            [
+              4.810558439119205
+            ],
+            [
+              699.4111214653406
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 1,
+            "cps": 656,
+            "cps_name": "Constructed Wetland",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": 0.2567112368031266,
+            "catchment_to_wetland_ratio": 2.8954274555846813,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 80.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 3.657015358827271,
+            "direct_bmp_removed_TP_kg_yr": 1.3159605924870559,
+            "direct_bmp_removed_TSS_kg_yr": 161.4025664920017,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 21.943261435309083,
+            "treated_baseline_mass_TN_kg": 21.943261435309083,
+            "removed_mass_TN_kg": 3.657015358827271,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.16665778556248423,
+            "overall_reduction_fraction_TN": 0.16665778556248423,
+            "baseline_mass_TP_kg": 10.922705539896446,
+            "treated_baseline_mass_TP_kg": 10.922705539896446,
+            "removed_mass_TP_kg": 1.3159605924870559,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.12047936179185254,
+            "overall_reduction_fraction_TP": 0.12047936179185254,
+            "baseline_mass_TSS_kg": 807.0128324600084,
+            "treated_baseline_mass_TSS_kg": 807.0128324600084,
+            "removed_mass_TSS_kg": 161.4025664920017,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.20000000000000004,
+            "overall_reduction_fraction_TSS": 0.20000000000000004
+          }
+        },
+        {
+          "cps": 412,
+          "host_parcel_index": 0,
+          "cost_usd": 70.0,
+          "bmp_count": 3,
+          "cumulative_cost_usd": 224.42762320135427,
+          "outlet_removed_kg": [
+            [
+              19.857075544107428
+            ],
+            [
+              5.471929622588439
+            ],
+            [
+              773.416719399765
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 1,
+            "cps": 412,
+            "cps_name": "Grassed Waterway",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": 24.23440081840285,
+            "buffer_area_ha": 0.00738664536944919,
+            "portion_treated": 0.2865722628475514,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 70.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 1.5719987499710717,
+            "direct_bmp_removed_TP_kg_yr": 0.6613711834692332,
+            "direct_bmp_removed_TSS_kg_yr": 74.00559793442449,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 18.286246076481813,
+            "treated_baseline_mass_TN_kg": 5.240330917124552,
+            "removed_mass_TN_kg": 1.5719987499710717,
+            "treatment_exposure_fraction_TN": 0.2865722628475514,
+            "realized_efficiency_TN": 0.29998081701940515,
+            "overall_reduction_fraction_TN": 0.08596618154410819,
+            "baseline_mass_TP_kg": 9.606744947409391,
+            "treated_baseline_mass_TP_kg": 2.7530266381783903,
+            "removed_mass_TP_kg": 0.6613711834692332,
+            "treatment_exposure_fraction_TP": 0.2865722628475514,
+            "realized_efficiency_TP": 0.24023421143024107,
+            "overall_reduction_fraction_TP": 0.06884446158296127,
+            "baseline_mass_TSS_kg": 645.6102659680068,
+            "treated_baseline_mass_TSS_kg": 185.01399483606122,
+            "removed_mass_TSS_kg": 74.00559793442449,
+            "treatment_exposure_fraction_TSS": 0.2865722628475514,
+            "realized_efficiency_TSS": 0.4,
+            "overall_reduction_fraction_TSS": 0.11462890513902055
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 1,
+        "seed": 13729193726644583001,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 74.42762320135427,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 656,
+            "design": {
+              "family": "wetland",
+              "metadata": [
+                [
+                  "wetland_area_ha",
+                  0.2567112368031266
+                ],
+                [
+                  "catchment_to_wetland_ratio",
+                  2.8954274555846813
+                ],
+                [
+                  "impacted_pids",
+                  ""
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 0.2567112368031266
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 80.0,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 412,
+            "design": {
+              "family": "grassed",
+              "metadata": [
+                [
+                  "linear_length_m",
+                  24.23440081840285
+                ],
+                [
+                  "buffer_area_ha",
+                  0.00738664536944919
+                ],
+                [
+                  "portion_treated",
+                  0.2865722628475514
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  0.2865722628475514
+                ]
+              ],
+              "cost_quantity_ha": 0.00738664536944919
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 70.0,
+            "recovery_gains": []
+          }
+        ]
+      }
+    },
+    {
+      "result_schema_version": 1,
+      "backend": "native",
+      "scenario_id": 2,
+      "worker_seed": 1541481317522987174,
+      "index_manifest": {
+        "bmp_cps": [
+          340,
+          412,
+          656
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "current_load_rate_kg_ha_yr": [
+        17.684112621884893,
+        9.353415410423112,
+        617.2633946078447
+      ],
+      "outlet_removed_mass_kg": [
+        18.887210248733275,
+        5.063887976105484,
+        727.7579928255027
+      ],
+      "bmp_responses": [
+        {
+          "cps": 656,
+          "host_parcel_index": 0,
+          "cost_usd": 80.0,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 80.0,
+          "outlet_removed_kg": [
+            [
+              7.314030717654543
+            ],
+            [
+              1.747298923316075
+            ],
+            [
+              269.0042774866695
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 2,
+            "cps": 656,
+            "cps_name": "Constructed Wetland",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": 0.39394354050660807,
+            "catchment_to_wetland_ratio": 1.538434819146948,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 80.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 7.314030717654542,
+            "direct_bmp_removed_TP_kg_yr": 1.7472989233160745,
+            "direct_bmp_removed_TSS_kg_yr": 269.0042774866695,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 36.57132287061817,
+            "treated_baseline_mass_TN_kg": 36.57132287061817,
+            "removed_mass_TN_kg": 7.314030717654542,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.19999360546869144,
+            "overall_reduction_fraction_TN": 0.19999360546869144,
+            "baseline_mass_TP_kg": 14.417303386528596,
+            "treated_baseline_mass_TP_kg": 14.417303386528596,
+            "removed_mass_TP_kg": 1.7472989233160745,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.1211945726930277,
+            "overall_reduction_fraction_TP": 0.1211945726930277,
+            "baseline_mass_TSS_kg": 1345.0213874333474,
+            "treated_baseline_mass_TSS_kg": 1345.0213874333474,
+            "removed_mass_TSS_kg": 269.0042774866695,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.2,
+            "overall_reduction_fraction_TSS": 0.2
+          }
+        },
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 55.21311824704688,
+          "bmp_count": 2,
+          "cumulative_cost_usd": 135.21311824704688,
+          "outlet_removed_kg": [
+            [
+              18.285076794136355
+            ],
+            [
+              4.810558439119205
+            ],
+            [
+              699.4111214653407
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 2,
+            "cps": 340,
+            "cps_name": "Cover Crop",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 55.21311824704688,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 10.971046076481812,
+            "direct_bmp_removed_TP_kg_yr": 3.0632595158031304,
+            "direct_bmp_removed_TSS_kg_yr": 430.4068439786712,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 29.257292152963625,
+            "treated_baseline_mass_TN_kg": 29.257292152963625,
+            "removed_mass_TN_kg": 10.971046076481812,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.3749850129370396,
+            "overall_reduction_fraction_TN": 0.3749850129370396,
+            "baseline_mass_TP_kg": 12.670004463212521,
+            "treated_baseline_mass_TP_kg": 12.670004463212521,
+            "removed_mass_TP_kg": 3.0632595158031304,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.24177256801268962,
+            "overall_reduction_fraction_TP": 0.24177256801268962,
+            "baseline_mass_TSS_kg": 1076.017109946678,
+            "treated_baseline_mass_TSS_kg": 1076.017109946678,
+            "removed_mass_TSS_kg": 430.4068439786712,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.4,
+            "overall_reduction_fraction_TSS": 0.4
+          }
+        },
+        {
+          "cps": 412,
+          "host_parcel_index": 0,
+          "cost_usd": 70.0,
+          "bmp_count": 3,
+          "cumulative_cost_usd": 205.21311824704688,
+          "outlet_removed_kg": [
+            [
+              18.887210248733275
+            ],
+            [
+              5.063887976105484
+            ],
+            [
+              727.7579928255027
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 2,
+            "cps": 412,
+            "cps_name": "Grassed Waterway",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": 26.26316396637708,
+            "buffer_area_ha": 0.008005012376951734,
+            "portion_treated": 0.21953547561437653,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 70.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 0.6021334545969186,
+            "direct_bmp_removed_TP_kg_yr": 0.2533295369862795,
+            "direct_bmp_removed_TSS_kg_yr": 28.346871360162098,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 18.286246076481813,
+            "treated_baseline_mass_TN_kg": 4.014479729601962,
+            "removed_mass_TN_kg": 0.6021334545969186,
+            "treatment_exposure_fraction_TN": 0.21953547561437653,
+            "realized_efficiency_TN": 0.14999040850970258,
+            "overall_reduction_fraction_TN": 0.032928215669772186,
+            "baseline_mass_TP_kg": 9.606744947409391,
+            "treated_baseline_mass_TP_kg": 2.109021321135529,
+            "removed_mass_TP_kg": 0.2533295369862795,
+            "treatment_exposure_fraction_TP": 0.2195354756143765,
+            "realized_efficiency_TP": 0.12011710571512053,
+            "overall_reduction_fraction_TP": 0.02636996593259133,
+            "baseline_mass_TSS_kg": 645.6102659680067,
+            "treated_baseline_mass_TSS_kg": 141.73435680081047,
+            "removed_mass_TSS_kg": 28.346871360162098,
+            "treatment_exposure_fraction_TSS": 0.2195354756143765,
+            "realized_efficiency_TSS": 0.2,
+            "overall_reduction_fraction_TSS": 0.04390709512287531
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 2,
+        "seed": 1541481317522987174,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 656,
+            "design": {
+              "family": "wetland",
+              "metadata": [
+                [
+                  "wetland_area_ha",
+                  0.39394354050660807
+                ],
+                [
+                  "catchment_to_wetland_ratio",
+                  1.538434819146948
+                ],
+                [
+                  "impacted_pids",
+                  ""
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 0.39394354050660807
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 80.0,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 55.21311824704688,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 412,
+            "design": {
+              "family": "grassed",
+              "metadata": [
+                [
+                  "linear_length_m",
+                  26.26316396637708
+                ],
+                [
+                  "buffer_area_ha",
+                  0.008005012376951734
+                ],
+                [
+                  "portion_treated",
+                  0.21953547561437653
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  0.21953547561437653
+                ]
+              ],
+              "cost_quantity_ha": 0.008005012376951734
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 70.0,
+            "recovery_gains": []
+          }
+        ]
+      }
+    },
+    {
+      "result_schema_version": 1,
+      "backend": "native",
+      "scenario_id": 3,
+      "worker_seed": 16509573094957701944,
+      "index_manifest": {
+        "bmp_cps": [
+          340,
+          412,
+          656
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "current_load_rate_kg_ha_yr": [
+        16.478719000431518,
+        8.846282306162339,
+        560.5166092152734
+      ],
+      "outlet_removed_mass_kg": [
+        20.09260387018665,
+        5.571021080366258,
+        784.504778218074
+      ],
+      "bmp_responses": [
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 68.87204771247012,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 68.87204771247012,
+          "outlet_removed_kg": [
+            [
+              7.314030717654543
+            ],
+            [
+              1.747298923316075
+            ],
+            [
+              269.0042774866695
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 3,
+            "cps": 340,
+            "cps_name": "Cover Crop",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 68.87204771247012,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 7.314030717654542,
+            "direct_bmp_removed_TP_kg_yr": 1.7472989233160745,
+            "direct_bmp_removed_TSS_kg_yr": 269.0042774866695,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 36.57132287061817,
+            "treated_baseline_mass_TN_kg": 36.57132287061817,
+            "removed_mass_TN_kg": 7.314030717654542,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.19999360546869144,
+            "overall_reduction_fraction_TN": 0.19999360546869144,
+            "baseline_mass_TP_kg": 14.417303386528596,
+            "treated_baseline_mass_TP_kg": 14.417303386528596,
+            "removed_mass_TP_kg": 1.7472989233160745,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.1211945726930277,
+            "overall_reduction_fraction_TP": 0.1211945726930277,
+            "baseline_mass_TSS_kg": 1345.0213874333474,
+            "treated_baseline_mass_TSS_kg": 1345.0213874333474,
+            "removed_mass_TSS_kg": 269.0042774866695,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.2,
+            "overall_reduction_fraction_TSS": 0.2
+          }
+        },
+        {
+          "cps": 656,
+          "host_parcel_index": 0,
+          "cost_usd": 80.0,
+          "bmp_count": 2,
+          "cumulative_cost_usd": 148.87204771247013,
+          "outlet_removed_kg": [
+            [
+              18.285076794136355
+            ],
+            [
+              4.810558439119205
+            ],
+            [
+              699.4111214653407
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 3,
+            "cps": 656,
+            "cps_name": "Constructed Wetland",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": 0.37983735004692554,
+            "catchment_to_wetland_ratio": 1.6327058144136137,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 80.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 10.971046076481812,
+            "direct_bmp_removed_TP_kg_yr": 3.0632595158031304,
+            "direct_bmp_removed_TSS_kg_yr": 430.4068439786712,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 29.257292152963625,
+            "treated_baseline_mass_TN_kg": 29.257292152963625,
+            "removed_mass_TN_kg": 10.971046076481812,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.3749850129370396,
+            "overall_reduction_fraction_TN": 0.3749850129370396,
+            "baseline_mass_TP_kg": 12.670004463212521,
+            "treated_baseline_mass_TP_kg": 12.670004463212521,
+            "removed_mass_TP_kg": 3.0632595158031304,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.24177256801268962,
+            "overall_reduction_fraction_TP": 0.24177256801268962,
+            "baseline_mass_TSS_kg": 1076.017109946678,
+            "treated_baseline_mass_TSS_kg": 1076.017109946678,
+            "removed_mass_TSS_kg": 430.4068439786712,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.4,
+            "overall_reduction_fraction_TSS": 0.4
+          }
+        },
+        {
+          "cps": 412,
+          "host_parcel_index": 0,
+          "cost_usd": 70.0,
+          "bmp_count": 3,
+          "cumulative_cost_usd": 218.87204771247013,
+          "outlet_removed_kg": [
+            [
+              20.09260387018665
+            ],
+            [
+              5.571021080366258
+            ],
+            [
+              784.504778218074
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 3,
+            "cps": 412,
+            "cps_name": "Grassed Waterway",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": 18.828151817738053,
+            "buffer_area_ha": 0.0057388206740465585,
+            "portion_treated": 0.3295086108379435,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 70.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 1.8075270760502964,
+            "direct_bmp_removed_TP_kg_yr": 0.7604626412470532,
+            "direct_bmp_removed_TSS_kg_yr": 85.09365675273325,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 18.286246076481813,
+            "treated_baseline_mass_TN_kg": 6.025475542102318,
+            "removed_mass_TN_kg": 1.8075270760502964,
+            "treatment_exposure_fraction_TN": 0.3295086108379435,
+            "realized_efficiency_TN": 0.29998081701940515,
+            "overall_reduction_fraction_TN": 0.09884626229409552,
+            "baseline_mass_TP_kg": 9.606744947409391,
+            "treated_baseline_mass_TP_kg": 3.165505182295301,
+            "removed_mass_TP_kg": 0.7604626412470532,
+            "treatment_exposure_fraction_TP": 0.3295086108379435,
+            "realized_efficiency_TP": 0.2402342114302411,
+            "overall_reduction_fraction_TP": 0.07915924128412755,
+            "baseline_mass_TSS_kg": 645.6102659680067,
+            "treated_baseline_mass_TSS_kg": 212.73414188183315,
+            "removed_mass_TSS_kg": 85.09365675273325,
+            "treatment_exposure_fraction_TSS": 0.3295086108379435,
+            "realized_efficiency_TSS": 0.39999999999999997,
+            "overall_reduction_fraction_TSS": 0.1318034443351774
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 3,
+        "seed": 16509573094957701944,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 68.87204771247012,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 656,
+            "design": {
+              "family": "wetland",
+              "metadata": [
+                [
+                  "wetland_area_ha",
+                  0.37983735004692554
+                ],
+                [
+                  "catchment_to_wetland_ratio",
+                  1.6327058144136137
+                ],
+                [
+                  "impacted_pids",
+                  ""
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 0.37983735004692554
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 80.0,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 412,
+            "design": {
+              "family": "grassed",
+              "metadata": [
+                [
+                  "linear_length_m",
+                  18.828151817738053
+                ],
+                [
+                  "buffer_area_ha",
+                  0.0057388206740465585
+                ],
+                [
+                  "portion_treated",
+                  0.3295086108379435
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  0.3295086108379435
+                ]
+              ],
+              "cost_quantity_ha": 0.0057388206740465585
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 70.0,
+            "recovery_gains": []
+          }
+        ]
+      }
+    },
+    {
+      "result_schema_version": 1,
+      "backend": "native",
+      "scenario_id": 4,
+      "worker_seed": 4737044581125315645,
+      "index_manifest": {
+        "bmp_cps": [
+          340,
+          412,
+          656
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        36.57132287061817,
+        14.417303386528596,
+        1345.0213874333474
+      ],
+      "current_load_rate_kg_ha_yr": [
+        17.374918204395765,
+        9.22333116078829,
+        602.7073284883962
+      ],
+      "outlet_removed_mass_kg": [
+        19.196404666222403,
+        5.193972225740307,
+        742.3140589449512
+      ],
+      "bmp_responses": [
+        {
+          "cps": 656,
+          "host_parcel_index": 0,
+          "cost_usd": 80.0,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 80.0,
+          "outlet_removed_kg": [
+            [
+              14.628061435309085
+            ],
+            [
+              3.49459784663215
+            ],
+            [
+              538.008554973339
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 4,
+            "cps": 656,
+            "cps_name": "Constructed Wetland",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": 1.0,
+            "catchment_to_wetland_ratio": 0.0,
+            "failed": false,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 80.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 14.628061435309084,
+            "direct_bmp_removed_TP_kg_yr": 3.494597846632149,
+            "direct_bmp_removed_TSS_kg_yr": 538.008554973339,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 36.57132287061817,
+            "treated_baseline_mass_TN_kg": 36.57132287061817,
+            "removed_mass_TN_kg": 14.628061435309084,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.3999872109373829,
+            "overall_reduction_fraction_TN": 0.3999872109373829,
+            "baseline_mass_TP_kg": 14.417303386528596,
+            "treated_baseline_mass_TP_kg": 14.417303386528596,
+            "removed_mass_TP_kg": 3.494597846632149,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.2423891453860554,
+            "overall_reduction_fraction_TP": 0.2423891453860554,
+            "baseline_mass_TSS_kg": 1345.0213874333474,
+            "treated_baseline_mass_TSS_kg": 1345.0213874333474,
+            "removed_mass_TSS_kg": 538.008554973339,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.4,
+            "overall_reduction_fraction_TSS": 0.4
+          }
+        },
+        {
+          "cps": 412,
+          "host_parcel_index": 0,
+          "cost_usd": 70.0,
+          "bmp_count": 2,
+          "cumulative_cost_usd": 150.0,
+          "outlet_removed_kg": [
+            [
+              15.84316526475715
+            ],
+            [
+              3.931847515675525
+            ],
+            [
+              591.6372268228521
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 4,
+            "cps": 412,
+            "cps_name": "Grassed Waterway",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": 19.436687726626786,
+            "buffer_area_ha": 0.0059243024190758446,
+            "portion_treated": 0.3322665371134027,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 70.0,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 1.2151038294480652,
+            "direct_bmp_removed_TP_kg_yr": 0.43724966904337575,
+            "direct_bmp_removed_TSS_kg_yr": 53.62867184951313,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 21.943261435309083,
+            "treated_baseline_mass_TN_kg": 7.291011490084224,
+            "removed_mass_TN_kg": 1.2151038294480652,
+            "treatment_exposure_fraction_TN": 0.3322665371134027,
+            "realized_efficiency_TN": 0.16665778556248423,
+            "overall_reduction_fraction_TN": 0.055374805291834674,
+            "baseline_mass_TP_kg": 10.922705539896446,
+            "treated_baseline_mass_TP_kg": 3.629249545650772,
+            "removed_mass_TP_kg": 0.43724966904337575,
+            "treatment_exposure_fraction_TP": 0.3322665371134027,
+            "realized_efficiency_TP": 0.12047936179185254,
+            "overall_reduction_fraction_TP": 0.04003126033621164,
+            "baseline_mass_TSS_kg": 807.0128324600084,
+            "treated_baseline_mass_TSS_kg": 268.1433592475656,
+            "removed_mass_TSS_kg": 53.62867184951313,
+            "treatment_exposure_fraction_TSS": 0.3322665371134027,
+            "realized_efficiency_TSS": 0.20000000000000004,
+            "overall_reduction_fraction_TSS": 0.06645330742268055
+          }
+        },
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 71.23238543329565,
+          "bmp_count": 3,
+          "cumulative_cost_usd": 221.23238543329563,
+          "outlet_removed_kg": [
+            [
+              19.196404666222403
+            ],
+            [
+              5.193972225740307
+            ],
+            [
+              742.3140589449512
+            ]
+          ],
+          "bmp_record": {
+            "scenario": 4,
+            "cps": 340,
+            "cps_name": "Cover Crop",
+            "pid": "P1",
+            "impacted_pids": "",
+            "linear_length_m": null,
+            "buffer_area_ha": null,
+            "portion_treated": null,
+            "wetland_area_ha": null,
+            "catchment_to_wetland_ratio": null,
+            "failed": true,
+            "load_generation_mode": "plet_rusle",
+            "induced_manure_tn_kg_yr": 0,
+            "induced_manure_tp_kg_yr": 0,
+            "induced_manure_tss_kg_yr": 0,
+            "cost_usd": 71.23238543329565,
+            "mass_accounting_pids": "P1",
+            "direct_bmp_removed_TN_kg_yr": 3.3532394014652547,
+            "direct_bmp_removed_TP_kg_yr": 1.2621247100647826,
+            "direct_bmp_removed_TSS_kg_yr": 150.67683212209906,
+            "mass_timestep_years": 1.0,
+            "baseline_mass_TN_kg": 20.728157605861018,
+            "treated_baseline_mass_TN_kg": 20.728157605861018,
+            "removed_mass_TN_kg": 3.3532394014652547,
+            "treatment_exposure_fraction_TN": 1.0,
+            "realized_efficiency_TN": 0.1617721876312396,
+            "overall_reduction_fraction_TN": 0.1617721876312396,
+            "baseline_mass_TP_kg": 10.485455870853071,
+            "treated_baseline_mass_TP_kg": 10.485455870853071,
+            "removed_mass_TP_kg": 1.2621247100647826,
+            "treatment_exposure_fraction_TP": 1.0,
+            "realized_efficiency_TP": 0.12036908319581713,
+            "overall_reduction_fraction_TP": 0.12036908319581713,
+            "baseline_mass_TSS_kg": 753.3841606104953,
+            "treated_baseline_mass_TSS_kg": 753.3841606104953,
+            "removed_mass_TSS_kg": 150.67683212209906,
+            "treatment_exposure_fraction_TSS": 1.0,
+            "realized_efficiency_TSS": 0.19999999999999998,
+            "overall_reduction_fraction_TSS": 0.19999999999999998
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 4,
+        "seed": 4737044581125315645,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 656,
+            "design": {
+              "family": "wetland",
+              "metadata": [
+                [
+                  "wetland_area_ha",
+                  1.0
+                ],
+                [
+                  "catchment_to_wetland_ratio",
+                  0.0
+                ],
+                [
+                  "impacted_pids",
+                  ""
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 80.0,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 412,
+            "design": {
+              "family": "grassed",
+              "metadata": [
+                [
+                  "linear_length_m",
+                  19.436687726626786
+                ],
+                [
+                  "buffer_area_ha",
+                  0.0059243024190758446
+                ],
+                [
+                  "portion_treated",
+                  0.3322665371134027
+                ]
+              ],
+              "treated": [
+                [
+                  0,
+                  0.3322665371134027
+                ]
+              ],
+              "cost_quantity_ha": 0.0059243024190758446
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 70.0,
+            "recovery_gains": []
+          },
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.25,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.125,
+                "subsurface": 0.05
+              },
+              {
+                "surface": 0.2,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": true,
+            "recovery_effect_scale": 0.5,
+            "cost_usd": 71.23238543329565,
+            "recovery_gains": []
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -11,34 +11,76 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.afo import animal_production, load_afo_inputs, mass_afo_realization, reference_excretion_factors
-from src.input_config import load_and_validate_all, resolve_config_paths
-from src.model import Model
+from basin_bmp_sim.science.annual.state import AnnualResponseState
+from basin_bmp_sim.science.afo.excretion import animal_production
+from basin_bmp_sim.config.annual.afo import load_afo_inputs, reference_excretion_factors
+from basin_bmp_sim.science.afo.mass_balance import initialize_mass_balance
+from basin_bmp_sim.config.annual.inputs import load_and_validate_all
+from basin_bmp_sim.config.annual.settings import resolve_config_paths
+from annual_input_fixtures import evaluate_loaded
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from test_afo import _package, _parcels, _state
 from test_afo_mass import _load, _mass_package
 from test_input_distribution_standardization import Ctx
 from test_input_scopes import Logger, inputs, write_tables
 
 
-REFERENCE = Path(__file__).resolve().parents[1] / "src" / "data" / "afo" / "manure_excretion_reference.csv"
+REFERENCE = Path(__file__).resolve().parents[1] / "src" / "basin_bmp_sim" / "data" / "afo" / "manure_excretion_reference.csv"
 PARAMETERS = ("tn_kg_1000kg_day", "tp_kg_1000kg_day")
 
 
 def _reference_table():
+    """Construct the manure excretion reference table for the test.
+
+    Returns
+    -------
+    object
+        Result of the fixture call to ``table.sort_values(['species',
+        'parameter']).reset_index``.
+    """
     table = pd.read_csv(REFERENCE)
     table["species"] = table["species"].str.lower()
     return table.sort_values(["species", "parameter"]).reset_index(drop=True)
 
 
 def _write_reference(tmp_path, table):
+    """Write the reference coefficient table used by the test.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    table : str
+        Table name requested by the reader or writer.
+
+    Returns
+    -------
+    object
+        Constructed or selected ``path`` fixture value.
+    """
     path = tmp_path / "rates.csv"
     table.to_csv(path, index=False)
     return path
 
 
 def _sampling_ctx(factors, seed=7):
+    """Construct the sampling context used by the test.
+
+    Parameters
+    ----------
+    factors : object
+        Factors supplied by the fixture or patched caller.
+    seed : int, optional
+        Seed selecting the reproducible random sequence. Defaults to ``7``.
+
+    Returns
+    -------
+    Ctx
+        Constructed or selected ``ctx`` fixture value.
+    """
     ctx = Ctx(seed)
-    ctx.afo_inputs = {"excretion_factors": factors}
+    ctx.inputs.afo_inputs = {"excretion_factors": factors}
     return ctx
 
 
@@ -56,6 +98,19 @@ def _sampling_ctx(factors, seed=7):
     ("duck", 1.4, (1.5, .54), (.54, .21)),
 ])
 def test_default_statistics_match_d384_1_nutrient_rates(species, weight, means, sds):
+    """Verify default statistics match d384 1 nutrient rates.
+
+    Parameters
+    ----------
+    species : str
+        Species selected by the parameterized test.
+    weight : float
+        Selection weight or weight-table option exercised by the test.
+    means : tuple
+        Means selected by the parameterized test.
+    sds : tuple
+        Sds selected by the parameterized test.
+    """
     table = _reference_table()
     assert len(table) == 33
     assert set(table.parameter) == {"representative_mass_kg", *PARAMETERS}
@@ -70,6 +125,15 @@ def test_default_statistics_match_d384_1_nutrient_rates(species, weight, means, 
 
 
 def test_default_reference_is_independent_of_working_directory(tmp_path, monkeypatch):
+    """Verify default reference is independent of working directory.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     monkeypatch.chdir(tmp_path)
     assert len(reference_excretion_factors()) == 11
 
@@ -87,6 +151,17 @@ def test_default_reference_is_independent_of_working_directory(tmp_path, monkeyp
     ({"mean": 1., "sd": .1, "std": .2}, "Multiple populated columns"),
 ])
 def test_invalid_reference_statistics_fail_before_sampling(tmp_path, stats, error):
+    """Verify invalid reference statistics fail before sampling.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    stats : dict
+        Fixed or stochastic specification used by the sampling fixture.
+    error : str
+        Exception or fault specification exercised by this regression.
+    """
     table = _reference_table()
     index = table.index[(table.species == "beef") & (table.parameter == PARAMETERS[0])][0]
     table.loc[index, ["value", "mean", "sd"]] = np.nan
@@ -109,6 +184,17 @@ def test_invalid_reference_statistics_fail_before_sampling(tmp_path, stats, erro
     ("missing_mass", "representative_mass_kg"),
 ])
 def test_invalid_reference_structure_is_rejected(tmp_path, problem, error):
+    """Verify invalid reference structure is rejected.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    problem : str
+        Invalid-input variant exercised by the regression.
+    error : str
+        Exception or fault specification exercised by this regression.
+    """
     table = _reference_table()
     if problem == "empty":
         table = table.iloc[:0]
@@ -141,6 +227,15 @@ def test_invalid_reference_structure_is_rejected(tmp_path, problem, error):
     {"min": .01, "p50": .02, "max": .03},
 ])
 def test_custom_reference_accepts_common_numeric_forms_and_units(tmp_path, p_stats):
+    """Verify custom reference accepts common numeric forms and units.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    p_stats : dict
+        P stats selected by the parameterized test.
+    """
     table = pd.DataFrame([
         {"species": " Beef ", "parameter": "representative_mass_kg", "value": 1000., "units": "kg"},
         {"species": " Beef_Steer ", "parameter": PARAMETERS[0], "value": 2000., "units": "g/1000kg/day"},
@@ -156,6 +251,13 @@ def test_custom_reference_accepts_common_numeric_forms_and_units(tmp_path, p_sta
 
 
 def test_mean_and_sd_unit_conversion_scales_both_statistics(tmp_path):
+    """Verify mean and sd unit conversion scales both statistics.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     table = _reference_table()
     rates = table.parameter != "representative_mass_kg"
     table.loc[rates, "units"] = "g/1000kg/day"
@@ -165,11 +267,33 @@ def test_mean_and_sd_unit_conversion_scales_both_statistics(tmp_path):
 
 
 def test_production_samples_only_animal_mass_and_nutrient_rates(monkeypatch):
+    """Verify production samples only animal mass and nutrient rates.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     factors = reference_excretion_factors()
     ctx = _sampling_ctx(factors)
     draws = []
 
     def sample(stats, kind=None):
+        """Record or supply the deterministic draw requested by the fixture.
+
+        Parameters
+        ----------
+        stats : object
+            Fixed or stochastic specification used by the sampling fixture.
+        kind : str or None, optional
+            Variant of the synthetic input or operation to exercise. Defaults to
+            ``None``.
+
+        Returns
+        -------
+        object
+            Response supplied by the fixture for this regression.
+        """
         draws.append((dict(stats), kind))
         return stats["value"] if "value" in stats else stats["mean"]
 
@@ -186,6 +310,15 @@ def test_production_samples_only_animal_mass_and_nutrient_rates(monkeypatch):
 
 @pytest.mark.parametrize("value", [0., -1., float("inf")])
 def test_invalid_representative_mass_is_rejected(tmp_path, value):
+    """Verify invalid representative mass is rejected.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    value : object
+        Candidate value supplied to the behavior under test.
+    """
     table = _reference_table()
     table.loc[table.parameter == "representative_mass_kg", "value"] = value
     with pytest.raises(ValueError, match="physical domain|finite"):
@@ -193,6 +326,13 @@ def test_invalid_representative_mass_is_rejected(tmp_path, value):
 
 
 def test_stochastic_mass_is_drawn_once_and_scales_both_nutrients(tmp_path):
+    """Verify stochastic mass is drawn once and scales both nutrients.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     table = _reference_table()
     beef = table.species == "beef"
     rates = beef & (table.parameter != "representative_mass_kg")
@@ -205,7 +345,8 @@ def test_stochastic_mass_is_drawn_once_and_scales_both_nutrients(tmp_path):
     ctx = _sampling_ctx(factors)
     animal = {"afo_id": "A1", "species": "Beef", "count": 1, "animal_days": 1}
     a = animal_production(ctx, [animal], "A1")
-    b = animal_production(ctx, [animal], "A1")
+    assert a == animal_production(ctx, [animal], "A1")
+    b = animal_production(_sampling_ctx(factors, seed=8), [animal], "A1")
     assert a != b
     for result in (a, b):
         assert set(result) == {"TN", "TP"}
@@ -214,6 +355,13 @@ def test_stochastic_mass_is_drawn_once_and_scales_both_nutrients(tmp_path):
 
 
 def test_animal_mass_override_scales_all_production(tmp_path):
+    """Verify animal mass override scales all production.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     package = _mass_package(tmp_path)
     with sqlite3.connect(package) as conn:
         conn.execute("ALTER TABLE afo_animals ADD COLUMN representative_mass_kg_mean REAL")
@@ -221,8 +369,7 @@ def test_animal_mass_override_scales_all_production(tmp_path):
         conn.execute("UPDATE afo_animals SET representative_mass_kg_mean=720, representative_mass_kg_sd=0")
     loaded = _load(package)
     base = dict(loaded["animals"][0])
-    base.pop("representative_mass_kg_mean")
-    base.pop("representative_mass_kg_sd")
+    base.pop("representative_mass_kg")
     factors = loaded["excretion_factors"]
     a = animal_production(_sampling_ctx(factors), [base], "A1")
     b = animal_production(_sampling_ctx(factors), loaded["animals"], "A1")
@@ -233,6 +380,15 @@ def test_animal_mass_override_scales_all_production(tmp_path):
     "tn_kg_head_day", "manure_kg_1000kg_day", "manure_kg_1000kg_day_mean",
 ])
 def test_unsupported_excretion_override_is_rejected(tmp_path, parameter):
+    """Verify unsupported excretion override is rejected.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    parameter : str
+        Scientific or configuration parameter selected for the test.
+    """
     package = _mass_package(tmp_path)
     with sqlite3.connect(package) as conn:
         conn.execute(f'ALTER TABLE afo_animals ADD COLUMN "{parameter}" REAL')
@@ -242,15 +398,17 @@ def test_unsupported_excretion_override_is_rejected(tmp_path, parameter):
 
 
 def test_reference_rates_drive_reproducible_independent_truncated_draws():
+    """Verify reference rates drive reproducible independent truncated draws."""
     factors = reference_excretion_factors()
     row = {"afo_id": "A1", "species": "swine", "count": 1, "animal_days": 1}
     ctx = _sampling_ctx(factors)
     repeated = _sampling_ctx(factors)
     first = animal_production(ctx, [row], "A1")
     assert first == animal_production(repeated, [row], "A1")
-    assert first != animal_production(ctx, [row], "A1")
+    assert first == animal_production(ctx, [row], "A1")
     assert first != animal_production(_sampling_ctx(factors, seed=8), [row], "A1")
-    draws = np.array([list(animal_production(ctx, [row], "A1").values()) for _ in range(4000)])
+    draws = np.array([list(animal_production(_sampling_ctx(factors, seed=seed), [row], "A1").values())
+                      for seed in range(4000)])
     assert np.all(draws >= 0)
     assert np.max(np.abs(np.corrcoef(draws, rowvar=False) - np.eye(len(PARAMETERS)))) < .06
     for i, parameter in enumerate(PARAMETERS):
@@ -265,6 +423,7 @@ def test_reference_rates_drive_reproducible_independent_truncated_draws():
 
 
 def test_reference_rates_are_shared_within_operation_class_but_not_across_operations():
+    """Verify reference rates are shared within operation class but not across operations."""
     factors = reference_excretion_factors()
     row = {"afo_id": "A1", "species": "beef_steer", "count": 1, "animal_days": 1}
     one = animal_production(_sampling_ctx(factors), [row], "A1")
@@ -278,6 +437,13 @@ def test_reference_rates_are_shared_within_operation_class_but_not_across_operat
 
 
 def test_explicit_sample_group_shares_reference_draws_across_operations(tmp_path):
+    """Verify explicit sample group shares reference draws across operations.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     table = _reference_table()
     table["sample_group"] = "shared"
     ctx = _sampling_ctx(reference_excretion_factors(_write_reference(tmp_path, table)))
@@ -290,20 +456,40 @@ def test_explicit_sample_group_shares_reference_draws_across_operations(tmp_path
 
 @pytest.mark.parametrize("mode", ["plet_rusle", "statistical"])
 def test_mass_realization_uses_loaded_reference_and_preserves_nutrients(tmp_path, monkeypatch, mode):
+    """Verify mass realization uses loaded reference and preserves nutrients.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    mode : str
+        Scientific or execution mode selected for this test case.
+    """
     loaded = _load(_mass_package(tmp_path, weight=True), mode=mode)
     ctx = _sampling_ctx(loaded["excretion_factors"])
-    ctx.afo_inputs = loaded
-    ctx.parcel_ids = ["1", "2", "3", "4"]
-    ctx.pathway_names = ["surface", "subsurface"]
+    ctx.inputs.afo_inputs = loaded
+    ctx.inputs.parcel_ids = ["1", "2", "3", "4"]
+    ctx.inputs.pathway_names = ["surface", "subsurface"]
     state = _state() if mode == "plet_rusle" else None
-    ctx.current_pathway_load_rates = state.pathway_load_rates if state is not None else np.ones((4, 2, 2))
-    ctx.pollutants = ["TN", "TP"]
+    response = AnnualResponseState(state.pathway_load_rates if state is not None else np.ones((4, 2, 2)))
+    ctx.inputs.pollutants = ["TN", "TP"]
 
     def unexpected_read(*args, **kwargs):
+        """Inject the failure required by the surrounding regression case.
+
+        Parameters
+        ----------
+        *args : tuple
+            Positional arguments accepted by the fixture or patched callable.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+        """
         pytest.fail("Reference CSV must not be read inside a realization")
 
-    monkeypatch.setattr("src.afo.reference_excretion_factors", unexpected_read)
-    _, ledger = mass_afo_realization(ctx, state=state)
+    monkeypatch.setattr("basin_bmp_sim.config.annual.afo.reference_excretion_factors", unexpected_read)
+    _, ledger = initialize_mass_balance(ctx, response_state=response, state=state)
     for generated, applied, retained in [
         ("animal_n_produced_kg", "tn_applied_kg", .8 * .9 * .7),
         ("animal_p_produced_kg", "tp_applied_kg", .8 * .9 * .9),
@@ -314,6 +500,13 @@ def test_mass_realization_uses_loaded_reference_and_preserves_nutrients(tmp_path
 
 
 def test_animal_overrides_replace_reference_distribution(tmp_path):
+    """Verify animal overrides replace reference distribution.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     package = _mass_package(tmp_path)
     with sqlite3.connect(package) as conn:
         conn.execute("ALTER TABLE afo_animals ADD COLUMN tn_kg_1000kg_day REAL")
@@ -335,6 +528,17 @@ def test_animal_overrides_replace_reference_distribution(tmp_path):
     ({"tn_kg_1000kg_day": .5, "tn_kg_1000kg_day_mean": .5, "tn_kg_1000kg_day_sd": .1}, "mixes fixed value"),
 ])
 def test_invalid_animal_override_is_not_repaired_with_reference_values(tmp_path, columns, error):
+    """Verify invalid animal override is not repaired with reference values.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    columns : dict
+        Columns selected by the parameterized test.
+    error : str
+        Exception or fault specification exercised by this regression.
+    """
     package = _mass_package(tmp_path)
     with sqlite3.connect(package) as conn:
         for column, value in columns.items():
@@ -345,20 +549,54 @@ def test_invalid_animal_override_is_not_repaired_with_reference_values(tmp_path,
 
 
 def test_missing_custom_csv_does_not_fall_back_to_default(tmp_path):
+    """Verify missing custom CSV does not fall back to default.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     with pytest.raises(FileNotFoundError):
         load_afo_inputs(_mass_package(tmp_path), _parcels(), ["TN", "TP"], method="mass_based",
                         excretion_factors_path=tmp_path / "missing.csv")
 
 
 def test_concentration_increment_does_not_load_excretion_csv(tmp_path, monkeypatch):
+    """Verify concentration increment does not load excretion CSV.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     def unexpected_read(*args, **kwargs):
+        """Inject the failure required by the surrounding regression case.
+
+        Parameters
+        ----------
+        *args : tuple
+            Positional arguments accepted by the fixture or patched callable.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+        """
         pytest.fail("Concentration-increment mode does not use excretion rates")
 
-    monkeypatch.setattr("src.afo.reference_excretion_factors", unexpected_read)
+    monkeypatch.setattr("basin_bmp_sim.config.annual.afo.reference_excretion_factors", unexpected_read)
     load_afo_inputs(_package(tmp_path / "legacy.gpkg"), _parcels(), ["TN", "TP"])
 
 
 def test_custom_csv_config_and_parallel_mass_simulations(inputs, tmp_path):
+    """Verify custom CSV config and parallel mass simulations.
+
+    Parameters
+    ----------
+    inputs : object
+        Prepared scientific or physical input fixture used by this regression.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     cfg, paths, _, _ = inputs
     cfg.pop("huc_parameters")
     cfg["pollutants"] = ["TN", "TP"]
@@ -380,14 +618,11 @@ def test_custom_csv_config_and_parallel_mass_simulations(inputs, tmp_path):
     assert data["afo_inputs"]["excretion_factors"]["beef"][PARAMETERS[0]] == pytest.approx(
         {"mean": .68, "sd": .146}
     )
-    for n_jobs in (1, 2):
-        cfg["parallel"] = {"n_jobs": n_jobs}
-        cfg["outputs"] = str(tmp_path / f"run_{n_jobs}")
-        Model(cfg, data, logging.getLogger(f"afo.excretion.{n_jobs}")).run_all_scenarios()
-    for scenario in (1, 2):
-        first = pd.read_parquet(tmp_path / "run_1" / "afo_mass_ledger" / f"s{scenario}.parquet")
-        second = pd.read_parquet(tmp_path / "run_2" / "afo_mass_ledger" / f"s{scenario}.parquet")
-        pd.testing.assert_frame_equal(first, second)
-    first_scenario = pd.read_parquet(tmp_path / "run_1" / "afo_mass_ledger" / "s1.parquet")
-    second_scenario = pd.read_parquet(tmp_path / "run_1" / "afo_mass_ledger" / "s2.parquet")
-    assert first_scenario.iloc[0].animal_n_produced_kg != second_scenario.iloc[0].animal_n_produced_kg
+    serial = [evaluate_loaded(cfg, data, seed) for seed in (7, 8)]
+    with ProcessPoolExecutor(max_workers=2, mp_context=get_context("spawn")) as pool:
+        futures = [pool.submit(evaluate_loaded, cfg, data, seed) for seed in (7, 8)]
+        parallel = [future.result() for future in futures]
+    assert serial == parallel
+    first = serial[0][2]["tables"]["afo_mass_ledger"][0]
+    second = serial[1][2]["tables"]["afo_mass_ledger"][0]
+    assert first["animal_n_produced_kg"] != second["animal_n_produced_kg"]

@@ -1,0 +1,75 @@
+# Shared scientific uncertainty experiment for this model formulation.
+schema_version: 1
+evaluation_base_seed: 901
+factory: basin_bmp_sim.science.annual.evaluator:create_evaluator
+input_files:
+  model_config: formulation.yaml
+parameters:
+  feedlot_practice_codes:
+  - 313
+# Outlet 1 covers 2,563 modeled parcel sources (38.03% of domain area) plus AFOs.
+metrics:
+- name: TN_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+- name: TP_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+- name: TSS_export
+  unit: kg/yr
+  spatial_support: outlet
+  location_ids:
+  - '1'
+  temporal_support: annual
+  paired_baseline: true
+experiment:
+  parameter_sets: 2
+  replicates: 2
+  parameter_draws:
+    bmp_fail_rate:
+      classification: epistemic
+      distribution: uniform
+      low: 0.05
+      high: 0.25
+  sources:
+  - name: conditional_failure
+    classification: aleatory
+    scope: bmp
+    description: Individual failure events conditional on the sampled failure rate
+  - name: implementation
+    classification: mixed
+    scope: realization
+    description: Variation in uncertain physical BMP placement under this strategy
+  - name: conditional_scientific_inputs
+    classification: mixed
+    scope: realization
+    description: >-
+      Conditional variability in runoff forcing, RUSLE factors, concentrations,
+      and manure excretion/allocation, including shared HUC draws. Illustrative
+      uncertainty, not an empirical attribution of aleatory versus epistemic
+      variation.
+# Illustrative change in exports from those same sources, covering 38.03% of the domain.
+targets:
+- name: nitrogen_reduction
+  metric: TN_export
+  location: '1'
+  quantity: change
+  operator: <=
+  threshold: -100
+trajectory:
+  budgets_usd:
+  - 0
+  - 5000
+  - 10000
+  - 15000
+  - 20000
+  - 25000
+  sample_size: 12

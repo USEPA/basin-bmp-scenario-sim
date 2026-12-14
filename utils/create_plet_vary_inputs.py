@@ -37,8 +37,10 @@ Scientific/modeling limitations:
   are sampled independently for each parcel unless the user adds a group.
 * The current sampler does not constrain correlation between curve number and
   infiltration, nor between different climate variables or neighboring HUC12s.
-* Zero subsurface and TSS concentrations in the HUC12 source are deliberately
-  preserved: they are placeholders/assumptions, not evidence of zero pollution.
+* Positive surface and shallow groundwater nutrient concentrations retain
+  their respective fixed values as medians. Zeros stay fixed. Use the corrected
+  deterministic HUC package as the source to avoid carrying over old Table 7a
+  runoff values and zero groundwater placeholders.
 * Neutral routing/transport coefficients (all 1), selection weights, fixed
   classes and deliberately zero initial-abstraction factors remain unchanged.
 
@@ -52,14 +54,15 @@ import math
 import os
 import sqlite3
 import tempfile
+import warnings
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PARCELS = REPO_ROOT / "examples/east_fork/inputs/parcels/parcels_plet_deterministic.gpkg"
-DEFAULT_HUCS = REPO_ROOT / "examples/east_fork/inputs/hucs/huc12s_plet_deterministic.gpkg"
+DEFAULT_PARCELS = REPO_ROOT / "examples/east_fork/plet_rusle/deterministic/parcels.gpkg"
+DEFAULT_HUCS = REPO_ROOT / "examples/east_fork/plet_rusle/deterministic/huc_parameters.gpkg"
 STATISTICS = ("mean", "sd", "min", "p05", "p10", "p25", "p50", "p75", "p90", "p95", "max")
 
 
@@ -102,6 +105,28 @@ RULES: dict[str, Envelope] = {
 
 
 def _rule_for(table: str, *, location: str, value: float, row: sqlite3.Row) -> Envelope | None:
+    """Select the physical uncertainty envelope for an input-table row.
+
+    Parameters
+    ----------
+    table : str
+        Scientific input-table name, including its input_ prefix.
+    location : {'parcel', 'huc12'}
+        Scientific input scope used to select the uncertainty-envelope
+        rules.
+    value : float
+        Fixed input value around which the physical uncertainty envelope is
+        constructed.
+    row : sqlite3.Row
+        One scientific input row containing identifiers and numeric
+        specifications.
+
+    Returns
+    -------
+    Envelope or None
+        Physical uncertainty-envelope rule, or None when the row remains
+        fixed.
+    """
     name = table.removeprefix("input_")
     if name in {"selection_weight", "land_cover", "hsg", "ia_ratio", "pollutant_load_rate"}:
         return None
@@ -136,7 +161,22 @@ def _rule_for(table: str, *, location: str, value: float, row: sqlite3.Row) -> E
 
 
 def _envelope(center: float, rule: Envelope) -> tuple[float, float, float, float, float]:
-    """Return monotonic physically bounded (min,p10,p50,p90,max)."""
+    """Return monotonic physically bounded (min,p10,p50,p90,max).
+
+    Parameters
+    ----------
+    center : float
+        Fixed scientific input value around which the uncertainty envelope
+        is built.
+    rule : Envelope
+        Parameter-specific relative spread and physical bounds.
+
+    Returns
+    -------
+    tuple of float
+        Monotonic minimum, 10th, 50th, 90th and maximum values within
+        physical bounds.
+    """
     if center < rule.floor or (rule.ceiling is not None and center > rule.ceiling):
         raise ValueError(f"Reference value {center} outside {rule} bounds")
     lo = max(rule.floor, center * (1 - rule.outer))
@@ -152,10 +192,37 @@ def _envelope(center: float, rule: Envelope) -> tuple[float, float, float, float
 
 
 def _table_names(connection: sqlite3.Connection) -> set[str]:
+    """List table names from the open SQLite database.
+
+    Parameters
+    ----------
+    connection : sqlite3.Connection
+        Open SQLite connection used for the specified table operation.
+
+    Returns
+    -------
+    set of str
+        Existing SQLite table names.
+    """
     return {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
 def _populate(connection: sqlite3.Connection, location: str) -> Counter[str]:
+    """Replace fixed numeric inputs with bounded distribution envelopes.
+
+    Parameters
+    ----------
+    connection : sqlite3.Connection
+        Open SQLite connection used for the specified table operation.
+    location : {'parcel', 'huc12'}
+        Scientific input scope used to select the uncertainty-envelope
+        rules.
+
+    Returns
+    -------
+    collections.Counter
+        Number of converted rows for each scientific-input table.
+    """
     counts: Counter[str] = Counter()
     for table in sorted(t for t in _table_names(connection) if t.startswith("input_")):
         cols = {column[1] for column in connection.execute(f'PRAGMA table_info("{table}")')}
@@ -163,6 +230,15 @@ def _populate(connection: sqlite3.Connection, location: str) -> Counter[str]:
             continue
         connection.row_factory = sqlite3.Row
         records = connection.execute(f'SELECT * FROM "{table}"').fetchall()
+        if (location == "huc12" and table == "input_subsurface_concentration"
+                and "notes" in cols and any(
+                    row["notes"] == "Zero subsurface concentration; PLET sheet 7a supplies surface only"
+                    for row in records)):
+            warnings.warn(
+                "Legacy PLET workbook mapping detected. Rebuild fixed inputs with "
+                "create_plet_model_inputs.py before interpreting stochastic nutrient loads.",
+                UserWarning, stacklevel=2,
+            )
         for row in records:
             raw = row["value"]
             if raw is None:
@@ -195,13 +271,31 @@ def _populate(connection: sqlite3.Connection, location: str) -> Counter[str]:
             if location == "huc12" and table == "input_rusle_r" and "sample_group" in cols:
                 connection.execute(
                     f'UPDATE "{table}" SET sample_group=? WHERE id=?',
-                    (f"plet:huc12:{row['huc12']}:rusle_r", row["id"]),
+                    (f"plet:huc12:{row['huc_id']}:rusle_r", row["id"]),
                 )
             counts[table] += 1
     return counts
 
 
 def _create_temp(source: Path, destination: Path, *, location: str) -> tuple[Path, Counter[str]]:
+    """Prepare a validated distribution-enriched GeoPackage in a temporary copy.
+
+    Parameters
+    ----------
+    source : pathlib.Path
+        Existing fixed-input GeoPackage copied before any table edits.
+    destination : Path
+        Destination path at which the completed artifact is published.
+    location : {'parcel', 'huc12'}
+        Scientific input scope used to select the uncertainty-envelope
+        rules.
+
+    Returns
+    -------
+    tuple of pathlib.Path and collections.Counter
+        Prepared temporary GeoPackage and table-specific counts of converted
+        rows.
+    """
     if not source.is_file():
         raise FileNotFoundError(f"Missing input GeoPackage: {source}")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -209,9 +303,9 @@ def _create_temp(source: Path, destination: Path, *, location: str) -> tuple[Pat
     os.close(fd)
     temp = Path(temp_name)
     try:
-        with closing(sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)) as src:
+        with closing(sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)) as basin_bmp_sim:
             with closing(sqlite3.connect(temp)) as out:
-                src.backup(out)
+                basin_bmp_sim.backup(out)
                 with out:
                     changed = _populate(out, location)
                 integrity = out.execute("PRAGMA quick_check").fetchone()[0]
@@ -231,7 +325,30 @@ def create_vary_inputs(
     *,
     overwrite: bool = False,
 ) -> dict[str, Counter[str]]:
-    """Create both outputs without modifying originals. Raises if outputs exist."""
+    """Create both outputs without modifying originals. Raises if outputs exist.
+
+    Parameters
+    ----------
+    parcel_source : Path
+        Source scientific-input GeoPackage copied before distributions are
+        introduced.
+    huc_source : Path
+        Source scientific-input GeoPackage copied before distributions are
+        introduced.
+    parcel_output : Path | None
+        Destination for the generated parcel GeoPackage; None selects the
+        documented default.
+    huc_output : Path | None
+        Destination for generated HUC parameter distributions; None selects
+        the documented default.
+    overwrite : bool
+        Whether existing output files may be replaced.
+
+    Returns
+    -------
+    dict of collections.Counter
+        Conversion counts for the published parcel and HUC12 packages.
+    """
     parcel_source = Path(parcel_source).resolve()
     huc_source = Path(huc_source).resolve()
     parcel_output = Path(parcel_output or parcel_source.with_name("parcels_plet_stochastic.gpkg")).resolve()
@@ -258,6 +375,7 @@ def create_vary_inputs(
 
 
 def main() -> None:
+    """Create stochastic PLET input copies from fixed scientific inputs."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--parcel-source", type=Path, default=DEFAULT_PARCELS)
     parser.add_argument("--huc12-source", type=Path, default=DEFAULT_HUCS)

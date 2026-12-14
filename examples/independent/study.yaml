@@ -1,0 +1,16 @@
+schema_version: 1
+evaluation: experiment.yaml
+strategies:
+  - name: illustrative_strategy
+    strategy: strategy.yaml
+execution:
+  retention: summary
+  workers: 2
+  quantile_sample_size: 144
+analysis:
+  budget_usd: 1500
+  cost_effectiveness:
+    metric: recharge_volume
+    location: basin
+    quantity: change
+    direction: increase

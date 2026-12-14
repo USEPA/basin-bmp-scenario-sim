@@ -12,8 +12,25 @@ from datetime import datetime, timezone
 import geopandas as gpd
 import rasterio
 
+try:
+    from .atomic_files import replace_with_windows_retry
+except ImportError:  # Direct execution alongside other utility scripts
+    from atomic_files import replace_with_windows_retry
+
 
 def _file_sha256(path: str | Path) -> str:
+    """Calculate a SHA-256 digest without loading the entire file into memory.
+
+    Parameters
+    ----------
+    path : str | Path
+        Existing file whose bytes are hashed without loading it in full.
+
+    Returns
+    -------
+    str
+        Hexadecimal SHA-256 digest of the complete file bytes.
+    """
     h = hashlib.sha256()
     with open(path, 'rb') as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b''):
@@ -22,7 +39,22 @@ def _file_sha256(path: str | Path) -> str:
 
 
 def parcel_geometry_sha256(parcels: gpd.GeoDataFrame, id_field: str) -> str:
-    """Hash parcel identifiers, CRS, and geometry, independent of GPKG metadata."""
+    """Hash parcel identifiers, CRS, and geometry, independent of GPKG metadata.
+
+    Parameters
+    ----------
+    parcels : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    id_field : str
+        Column identifying each parcel uniquely.
+
+    Returns
+    -------
+    str
+        Hexadecimal SHA-256 digest binding parcel identifiers, CRS and
+        geometry rather than GeoPackage metadata.
+    """
     h = hashlib.sha256()
     h.update(str(parcels.crs).encode())
     for _, row in parcels.sort_values(id_field, key=lambda x: x.astype(int)).iterrows():
@@ -35,11 +67,35 @@ def write_drainage_manifest(path: str | Path, *, parcels, id_field: str,
                             dem_path: str | Path, pointer_path: str | Path,
                             edges: list[tuple[int,int]], parameters: dict,
                             summary: dict, diagnostics_path: str | Path) -> None:
-    """Write after a successful run; path is atomically replaced on success."""
-    with rasterio.open(dem_path) as src:
-        raster = {'crs': str(src.crs), 'transform': list(src.transform)[:6],
-                  'width': src.width, 'height': src.height,
-                  'bounds': list(src.bounds), 'nodata': src.nodata}
+    """Write after a successful run; path is atomically replaced on success.
+
+    Parameters
+    ----------
+    path : str | Path
+        Destination JSON for routing options, input hashes and validation
+        counts.
+    parcels : geopandas.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    id_field : str
+        Column identifying each parcel uniquely.
+    dem_path : str | Path
+        Source elevation raster used for routing and alignment checks.
+    pointer_path : str | Path
+        Whitebox D8 pointer raster path.
+    edges : list[tuple[int, int]]
+        Directed source-parcel and immediate-downstream-parcel ID pairs.
+    parameters : dict
+        Effective routing options recorded in the reproducibility manifest.
+    summary : dict
+        Routing and validation counts recorded with the published outputs.
+    diagnostics_path : str | Path
+        Candidate-connection diagnostics file included in run provenance.
+    """
+    with rasterio.open(dem_path) as basin_bmp_sim:
+        raster = {'crs': str(basin_bmp_sim.crs), 'transform': list(basin_bmp_sim.transform)[:6],
+                  'width': basin_bmp_sim.width, 'height': basin_bmp_sim.height,
+                  'bounds': list(basin_bmp_sim.bounds), 'nodata': basin_bmp_sim.nodata}
     try:
         import whitebox
         wbt_version = str(getattr(whitebox, '__version__', 'unknown'))
@@ -75,6 +131,6 @@ def write_drainage_manifest(path: str | Path, *, parcels, id_field: str,
         with os.fdopen(fd,'w',encoding='utf-8') as stream:
             json.dump(manifest, stream, indent=2, sort_keys=True, default=str)
             stream.write('\n')
-        os.replace(tmp,path)
+        replace_with_windows_retry(tmp, path)
     finally:
         Path(tmp).unlink(missing_ok=True)

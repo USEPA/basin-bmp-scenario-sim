@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "kind": "bmp_inventory",
+  "realization_id": 1,
+  "seed": 16138347438539916964,
+  "stop_reason": "placement_limit",
+  "bmp_count": 20,
+  "total_cost_usd": 28301.47315906436,
+  "placements": [
+    {
+      "placement_id": 1,
+      "pid": "1811",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 25.271003292064695,
+        "treated": [
+          {
+            "pid": "1811",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 2283.849706876639
+    },
+    {
+      "placement_id": 2,
+      "pid": "1470",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 12.521672000978782,
+        "treated": [
+          {
+            "pid": "1470",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 841.0706648038733
+    },
+    {
+      "placement_id": 3,
+      "pid": "2508",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 8.602519853732502,
+        "treated": [
+          {
+            "pid": "2508",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 495.8477014555177
+    },
+    {
+      "placement_id": 4,
+      "pid": "2541",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 7.071213377739086,
+        "treated": [
+          {
+            "pid": "2541",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 705.8030497615383
+    },
+    {
+      "placement_id": 5,
+      "pid": "1521",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 10.900471456615966,
+        "treated": [
+          {
+            "pid": "1521",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 588.6649018035259
+    },
+    {
+      "placement_id": 6,
+      "pid": "631",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 15.207344560018642,
+        "treated": [
+          {
+            "pid": "631",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1164.3491226682306
+    },
+    {
+      "placement_id": 7,
+      "pid": "2349",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 3.78314569277417,
+        "treated": [
+          {
+            "pid": "2349",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 351.15201438934406
+    },
+    {
+      "placement_id": 8,
+      "pid": "310",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 18.68652156490938,
+        "treated": [
+          {
+            "pid": "310",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1498.3284994251096
+    },
+    {
+      "placement_id": 9,
+      "pid": "2504",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 3.5581072127076054,
+        "treated": [
+          {
+            "pid": "2504",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 339.14273487021876
+    },
+    {
+      "placement_id": 10,
+      "pid": "2564",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 20.761854598238084,
+        "treated": [
+          {
+            "pid": "2564",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1774.9625760139115
+    },
+    {
+      "placement_id": 11,
+      "pid": "2615",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 22.397039072938814,
+        "treated": [
+          {
+            "pid": "2615",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1310.0593156339783
+    },
+    {
+      "placement_id": 12,
+      "pid": "1444",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 11.486247117633914,
+        "treated": [
+          {
+            "pid": "1444",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 953.7740412088474
+    },
+    {
+      "placement_id": 13,
+      "pid": "1387",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 17.533049943347585,
+        "treated": [
+          {
+            "pid": "1387",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1338.0258918517718
+    },
+    {
+      "placement_id": 14,
+      "pid": "1956",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 10.853029482442041,
+        "treated": [
+          {
+            "pid": "1956",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 928.3041486728303
+    },
+    {
+      "placement_id": 15,
+      "pid": "144",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 30.346705101971693,
+        "treated": [
+          {
+            "pid": "144",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 1833.4112604346283
+    },
+    {
+      "placement_id": 16,
+      "pid": "2416",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 5.539699524732938,
+        "treated": [
+          {
+            "pid": "2416",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 461.9135482842049
+    },
+    {
+      "placement_id": 17,
+      "pid": "1916",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 30.4232156393876,
+        "treated": [
+          {
+            "pid": "1916",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 2435.563627091283
+    },
+    {
+      "placement_id": 18,
+      "pid": "991",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 44.93042625088228,
+        "treated": [
+          {
+            "pid": "991",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 3094.0595603740326
+    },
+    {
+      "placement_id": 19,
+      "pid": "2423",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 36.02983723963748,
+        "treated": [
+          {
+            "pid": "2423",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 2859.7355828860223
+    },
+    {
+      "placement_id": 20,
+      "pid": "2322",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": {},
+        "cost_quantity_ha": 35.353995695236385,
+        "treated": [
+          {
+            "pid": "2322",
+            "fraction": 1.0
+          }
+        ]
+      },
+      "cost_usd": 3043.455210558844
+    }
+  ],
+  "landscape_sha256": "5168b02a7caec770c621e04d657b3230ba8f6477636d8a959b5c44089a641efd"
+}

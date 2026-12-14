@@ -1,15 +1,2 @@
-numpy
-pandas>=2.2
-python-calamine
-xlsxwriter
-geopandas
-shapely
-pyproj
-matplotlib
-pyyaml
-pyarrow
-pytest
-requests
-rasterio
-pyogrio
-fiona
+# Install from the repository root. Dependencies are defined in pyproject.toml.
+-e .

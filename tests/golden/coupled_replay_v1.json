@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "scenario_id": 1,
+  "seed": 12345,
+  "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+  "load_generation_mode": "plet_rusle",
+  "placements": [
+    {
+      "parcel_index": 0,
+      "pid": "P1",
+      "cps": 340,
+      "design": {
+        "family": "infield",
+        "metadata": [],
+        "treated": [
+          [
+            0,
+            1.0
+          ]
+        ],
+        "cost_quantity_ha": 1.0
+      },
+      "efficiency_by_pollutant": [
+        {
+          "surface": 0.25,
+          "subsurface": 0.0
+        },
+        {
+          "surface": 0.125,
+          "subsurface": 0.05
+        },
+        {
+          "surface": 0.2,
+          "subsurface": 0.0
+        }
+      ],
+      "failed": true,
+      "recovery_effect_scale": 0.5,
+      "cost_usd": 67.40826765065603,
+      "recovery_gains": []
+    },
+    {
+      "parcel_index": 0,
+      "pid": "P1",
+      "cps": 656,
+      "design": {
+        "family": "wetland",
+        "metadata": [
+          [
+            "wetland_area_ha",
+            0.39789485755548526
+          ],
+          [
+            "catchment_to_wetland_ratio",
+            1.5132267507643096
+          ],
+          [
+            "impacted_pids",
+            ""
+          ]
+        ],
+        "treated": [
+          [
+            0,
+            1.0
+          ]
+        ],
+        "cost_quantity_ha": 0.39789485755548526
+      },
+      "efficiency_by_pollutant": [
+        {
+          "surface": 0.25,
+          "subsurface": 0.0
+        },
+        {
+          "surface": 0.125,
+          "subsurface": 0.05
+        },
+        {
+          "surface": 0.2,
+          "subsurface": 0.0
+        }
+      ],
+      "failed": true,
+      "recovery_effect_scale": 0.5,
+      "cost_usd": 80.0,
+      "recovery_gains": []
+    },
+    {
+      "parcel_index": 0,
+      "pid": "P1",
+      "cps": 412,
+      "design": {
+        "family": "grassed",
+        "metadata": [
+          [
+            "linear_length_m",
+            19.69655240631486
+          ],
+          [
+            "buffer_area_ha",
+            0.00600350917344477
+          ],
+          [
+            "portion_treated",
+            0.369948949736186
+          ]
+        ],
+        "treated": [
+          [
+            0,
+            0.369948949736186
+          ]
+        ],
+        "cost_quantity_ha": 0.00600350917344477
+      },
+      "efficiency_by_pollutant": [
+        {
+          "surface": 0.5,
+          "subsurface": 0.0
+        },
+        {
+          "surface": 0.25,
+          "subsurface": 0.1
+        },
+        {
+          "surface": 0.4,
+          "subsurface": 0.0
+        }
+      ],
+      "failed": false,
+      "recovery_effect_scale": 1.0,
+      "cost_usd": 70.0,
+      "recovery_gains": []
+    }
+  ]
+}

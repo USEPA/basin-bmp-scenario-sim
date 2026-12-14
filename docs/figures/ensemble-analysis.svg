@@ -1,0 +1,272 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="832" viewBox="0 0 1240 832" role="img" aria-labelledby="title desc">
+<title id="title">Ensemble analysis of BMP strategies</title>
+<desc id="desc">Four panels use 96 hypothetical evaluations of the six inventories in the framework overview. A shows three distinct implementation costs per strategy. B shows all 24 paired nitrogen reductions in each strategy and formulation group against a ten percent target. C compares eight statistical responses for one mixed-practice inventory under two parameter sets. D shows target attainment and affordability at each whole-inventory budget. At sixty thousand dollars the statistical model favors mixed practices, eleven of twenty-four versus seven of twenty-four. PLET/RUSLE favors cover crops, ten of twenty-four versus seven of twenty-four.</desc>
+<style>text{font-family:'DejaVu Sans',Arial,sans-serif}path{stroke-linecap:round;stroke-linejoin:round}</style>
+<rect x="0" y="0" width="1240" height="832" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="34" y="50" font-size="34" font-weight="700" fill="#17353b" text-anchor="start" >Ensemble analysis of BMP strategies</text>
+<text x="35" y="80" font-size="17" font-weight="400" fill="#4c6467" text-anchor="start" >Hypothetical watershed from Figure 1. All 96 responses and six inventory costs are illustrative.</text>
+<path d="M37 108 h30" fill="none" stroke="#87570e" stroke-width="2.1"/>
+<circle cx="52" cy="108" r="3.5" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="79" y="113" font-size="14" font-weight="650" fill="#87570e" text-anchor="start" >Cover crops</text>
+<path d="M213 108 h30" fill="none" stroke="#324c62" stroke-width="2.1" stroke-dasharray="5 4"/>
+<path d="M228 104.15l3.8500000000000005 3.8500000000000005 -3.8500000000000005 3.8500000000000005 -3.8500000000000005 -3.8500000000000005Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="255" y="113" font-size="14" font-weight="650" fill="#324c62" text-anchor="start" >Mixed practices</text>
+<path d="M415 108 h30" fill="none" stroke="#6e5e86" stroke-width="1.8" stroke-dasharray="4 3"/>
+<text x="453" y="113" font-size="14" font-weight="500" fill="#4c6467" text-anchor="start" >10% reduction target for annual outlet total nitrogen (TN)</text>
+<path d="M34 129 H1206" fill="none" stroke="#d2deda" stroke-width="1"/>
+<path d="M501 149 V390" fill="none" stroke="#d2deda" stroke-width="1"/>
+<path d="M34 408 H1206" fill="none" stroke="#d2deda" stroke-width="1"/>
+<path d="M501 431 V717" fill="none" stroke="#d2deda" stroke-width="1"/>
+<g id="panel-a-inventory-cost">
+<rect x="34" y="146" width="24" height="24" rx="4" fill="#e7efea" stroke="none" stroke-width="1"/>
+<text x="46" y="164" font-size="15" font-weight="700" fill="#17353b" text-anchor="middle" >A</text>
+<text x="69" y="165" font-size="20" font-weight="700" fill="#17353b" text-anchor="start" >What would implementation cost?</text>
+<text x="35" y="193" font-size="14" font-weight="400" fill="#4c6467" text-anchor="start" >One cost per physical inventory, reused for every evaluation.</text>
+<text x="35" y="250" font-size="13.5" font-weight="600" fill="#87570e" text-anchor="start" >Cover crops</text>
+<path d="M146 245 H469" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<circle cx="226.75" cy="245" r="4.4" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="226.75" y="235" font-size="14" font-weight="650" fill="#87570e" text-anchor="middle" >$25k</text>
+<text x="226.75" y="264" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I1</text>
+<circle cx="307.5" cy="245" r="4.4" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="307.5" y="235" font-size="14" font-weight="650" fill="#87570e" text-anchor="middle" >$50k</text>
+<text x="307.5" y="264" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I2</text>
+<circle cx="388.25" cy="245" r="4.4" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="388.25" y="235" font-size="14" font-weight="650" fill="#87570e" text-anchor="middle" >$75k</text>
+<text x="388.25" y="264" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I3</text>
+<text x="35" y="307" font-size="13.5" font-weight="600" fill="#324c62" text-anchor="start" >Mixed practices</text>
+<path d="M146 302 H469" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<path d="M259.05 297.16l4.840000000000001 4.840000000000001 -4.840000000000001 4.840000000000001 -4.840000000000001 -4.840000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="259.05" y="292" font-size="14" font-weight="650" fill="#324c62" text-anchor="middle" >$35k</text>
+<text x="259.05" y="321" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I1</text>
+<path d="M339.8 297.16l4.840000000000001 4.840000000000001 -4.840000000000001 4.840000000000001 -4.840000000000001 -4.840000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="339.8" y="292" font-size="14" font-weight="650" fill="#324c62" text-anchor="middle" >$60k</text>
+<text x="339.8" y="321" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I2</text>
+<path d="M420.55 297.16l4.840000000000001 4.840000000000001 -4.840000000000001 4.840000000000001 -4.840000000000001 -4.840000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="420.55" y="292" font-size="14" font-weight="650" fill="#324c62" text-anchor="middle" >$85k</text>
+<text x="420.55" y="321" font-size="11.5" font-weight="400" fill="#4c6467" text-anchor="middle" >I3</text>
+<path d="M146 340 H469" fill="none" stroke="#d2deda" stroke-width="1.2"/>
+<path d="M146.0 340 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="146.0" y="360" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$0</text>
+<path d="M307.5 340 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="307.5" y="360" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$50k</text>
+<path d="M469.0 340 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="469.0" y="360" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$100k</text>
+<text x="307" y="383" font-size="14" font-weight="550" fill="#30494d" text-anchor="middle" >Whole-inventory cost</text>
+</g>
+<g id="panel-b-response-distributions">
+<rect x="526" y="146" width="24" height="24" rx="4" fill="#e7efea" stroke="none" stroke-width="1"/>
+<text x="538" y="164" font-size="15" font-weight="700" fill="#17353b" text-anchor="middle" >B</text>
+<text x="561" y="165" font-size="20" font-weight="700" fill="#17353b" text-anchor="start" >How much does each strategy reduce nitrogen export?</text>
+<text x="527" y="193" font-size="14" font-weight="400" fill="#4c6467" text-anchor="start" >One mark per response. Each strategy–formulation group has 24 evaluations.</text>
+<text x="1157" y="216" font-size="12" font-weight="650" fill="#4c6467" text-anchor="middle" >Meet target</text>
+<path d="M872.1428571428571 219 V340" fill="none" stroke="#6e5e86" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text x="527" y="254" font-size="14" font-weight="700" fill="#166951" text-anchor="start" >Statistical</text>
+<text x="652" y="238" font-size="13.2" font-weight="600" fill="#87570e" text-anchor="start" >Cover crops</text>
+<path d="M750 234 H1092" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<circle cx="774.4285714285714" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="798.8571428571429" cy="231.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="798.8571428571429" cy="236.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="225.975" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="231.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="236.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="242.025" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="223.3" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="228.65" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="239.35" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="244.7" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="228.65" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="239.35" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="228.65" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="239.35" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="231.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="236.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="945.4285714285714" cy="231.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="945.4285714285714" cy="236.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="969.8571428571429" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="994.2857142857142" cy="234.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="1157" y="239" font-size="14" font-weight="650" fill="#87570e" text-anchor="middle" >12/24</text>
+<text x="652" y="269" font-size="13.2" font-weight="600" fill="#324c62" text-anchor="start" >Mixed</text>
+<path d="M750 265 H1092" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<path d="M798.8571428571429 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M823.2857142857143 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 254.64300000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 259.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 265.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 270.693l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 259.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 265.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 257.318l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 268.01800000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M921.0 257.318l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M921.0 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M921.0 268.01800000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M945.4285714285714 257.318l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M945.4285714285714 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M945.4285714285714 268.01800000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M969.8571428571429 259.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M969.8571428571429 265.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M994.2857142857142 259.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M994.2857142857142 265.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M1018.7142857142858 259.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M1018.7142857142858 265.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M1067.5714285714284 262.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="1157" y="270" font-size="14" font-weight="650" fill="#324c62" text-anchor="middle" >18/24</text>
+<text x="527" y="320" font-size="14" font-weight="700" fill="#415c89" text-anchor="start" >PLET/RUSLE</text>
+<text x="652" y="304" font-size="13.2" font-weight="600" fill="#87570e" text-anchor="start" >Cover crops</text>
+<path d="M750 300 H1092" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<circle cx="774.4285714285714" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="798.8571428571429" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="297.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="823.2857142857143" cy="302.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="291.975" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="297.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="302.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="847.7142857142857" cy="308.025" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="294.65" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="872.1428571428571" cy="305.35" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="291.975" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="297.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="302.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="896.5714285714286" cy="308.025" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="291.975" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="297.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="302.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="921.0" cy="308.025" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="945.4285714285714" cy="297.325" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="945.4285714285714" cy="302.675" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="969.8571428571429" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="994.2857142857142" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<circle cx="1018.7142857142858" cy="300.0" r="2.12" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<text x="1157" y="305" font-size="14" font-weight="650" fill="#87570e" text-anchor="middle" >16/24</text>
+<text x="652" y="335" font-size="13.2" font-weight="600" fill="#324c62" text-anchor="start" >Mixed</text>
+<path d="M750 331 H1092" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<path d="M774.4285714285714 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M798.8571428571429 325.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M798.8571428571429 331.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M823.2857142857143 320.64300000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M823.2857142857143 325.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M823.2857142857143 331.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M823.2857142857143 336.693l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 317.968l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 323.318l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 334.01800000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M847.7142857142857 339.368l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 320.64300000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 325.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 331.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M872.1428571428571 336.693l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 323.318l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M896.5714285714286 334.01800000000003l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M921.0 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M945.4285714285714 325.993l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M945.4285714285714 331.343l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M969.8571428571429 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M994.2857142857142 328.668l2.3320000000000003 2.3320000000000003 -2.3320000000000003 2.3320000000000003 -2.3320000000000003 -2.3320000000000003Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="1157" y="336" font-size="14" font-weight="650" fill="#324c62" text-anchor="middle" >12/24</text>
+<path d="M750 347 H1092" fill="none" stroke="#d2deda" stroke-width="1.2"/>
+<path d="M774.4285714285714 347 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="774.4285714285714" y="366" font-size="12.6" font-weight="500" fill="#4c6467" text-anchor="middle" >6%</text>
+<path d="M872.1428571428571 347 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="872.1428571428571" y="366" font-size="12.6" font-weight="500" fill="#6e5e86" text-anchor="middle" >10%</text>
+<path d="M969.8571428571429 347 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="969.8571428571429" y="366" font-size="12.6" font-weight="500" fill="#4c6467" text-anchor="middle" >14%</text>
+<path d="M1067.5714285714284 347 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="1067.5714285714284" y="366" font-size="12.6" font-weight="500" fill="#4c6467" text-anchor="middle" >18%</text>
+<text x="922" y="386" font-size="14" font-weight="550" fill="#30494d" text-anchor="middle" >Reduction from paired baseline</text>
+</g>
+<g id="panel-c-conditional-responses">
+<rect x="34" y="431" width="24" height="24" rx="4" fill="#e7efea" stroke="none" stroke-width="1"/>
+<text x="46" y="449" font-size="15" font-weight="700" fill="#17353b" text-anchor="middle" >C</text>
+<text x="69" y="450" font-size="20" font-weight="700" fill="#17353b" text-anchor="start" >What varies for a fixed inventory?</text>
+<text x="35" y="479" font-size="14" font-weight="650" fill="#30494d" text-anchor="start" >Mixed-practice inventory I2 · Statistical formulation</text>
+<text x="35" y="500" font-size="14" font-weight="400" fill="#4c6467" text-anchor="start" >Each row holds one parameter set fixed for four replicates.</text>
+<path d="M202.33333333333331 522 V616" fill="none" stroke="#6e5e86" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="440" y="525" font-size="12" font-weight="650" fill="#4c6467" text-anchor="middle" >Meet target</text>
+<text x="37" y="556" font-size="14" font-weight="650" fill="#17353b" text-anchor="start" >Set A1</text>
+<path d="M111 551 H385" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<path d="M225.16666666666669 546.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M248.0 546.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M293.66666666666663 546.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M339.33333333333337 546.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="440" y="556" font-size="15" font-weight="650" fill="#17353b" text-anchor="middle" >4/4</text>
+<text x="37" y="605" font-size="14" font-weight="650" fill="#17353b" text-anchor="start" >Set A2</text>
+<path d="M111 600 H385" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<path d="M156.66666666666666 595.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M179.5 595.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M202.33333333333331 595.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M248.0 595.38l4.620000000000001 4.620000000000001 -4.620000000000001 4.620000000000001 -4.620000000000001 -4.620000000000001Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<text x="440" y="605" font-size="15" font-weight="650" fill="#17353b" text-anchor="middle" >2/4</text>
+<path d="M111 619 H385" fill="none" stroke="#d2deda" stroke-width="1"/>
+<path d="M111.0 619 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="111.0" y="638" font-size="12.5" font-weight="500" fill="#4c6467" text-anchor="middle" >6%</text>
+<path d="M202.33333333333331 619 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="202.33333333333331" y="638" font-size="12.5" font-weight="500" fill="#6e5e86" text-anchor="middle" >10%</text>
+<path d="M293.66666666666663 619 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="293.66666666666663" y="638" font-size="12.5" font-weight="500" fill="#4c6467" text-anchor="middle" >14%</text>
+<path d="M385.0 619 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="385.0" y="638" font-size="12.5" font-weight="500" fill="#4c6467" text-anchor="middle" >18%</text>
+<text x="248" y="659" font-size="14" font-weight="550" fill="#30494d" text-anchor="middle" >TN reduction from paired baseline</text>
+<text x="35" y="690" font-size="14" font-weight="400" fill="#30494d" text-anchor="start" >Within a row, only the stochastic response varies.</text>
+<text x="35" y="712" font-size="14" font-weight="400" fill="#30494d" text-anchor="start" >Here, 4 of 4 meet the target under A1 and 2 of 4 under A2.</text>
+</g>
+<g id="panel-d-joint-target-and-budget">
+<rect x="526" y="431" width="24" height="24" rx="4" fill="#e7efea" stroke="none" stroke-width="1"/>
+<text x="538" y="449" font-size="15" font-weight="700" fill="#17353b" text-anchor="middle" >D</text>
+<text x="561" y="450" font-size="20" font-weight="700" fill="#17353b" text-anchor="start" >Which strategy meets the target within budget?</text>
+<text x="527" y="479" font-size="14" font-weight="400" fill="#4c6467" text-anchor="start" >Share of all 24 evaluations meeting both the 10% target and the whole-inventory budget.</text>
+<g id="budget-statistical">
+<text x="707.0" y="513" font-size="15.5" font-weight="700" fill="#166951" text-anchor="middle" >Statistical</text>
+<path d="M585 632.0 H829" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="578" y="636.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >0%</text>
+<path d="M585 580.0 H829" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="578" y="584.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >50%</text>
+<path d="M585 528.0 H829" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="578" y="532.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >100%</text>
+<path d="M731.4 528.0 V632" fill="none" stroke="#778986" stroke-width="1.1" stroke-dasharray="2.5 3.5"/>
+<path d="M585 632.0 H646.0 V623.3333333333334 H707.0 V601.6666666666666 H768.0 V580.0 H829.0" fill="none" stroke="#87570e" stroke-width="2.6"/>
+<circle cx="731.4" cy="601.6666666666666" r="3.6" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<path d="M585 632.0 H670.4 V610.3333333333334 H731.4 V584.3333333333334 H792.4 V554.0 H829.0" fill="none" stroke="#324c62" stroke-width="2.6" stroke-dasharray="5 4"/>
+<path d="M731.4 580.3733333333333l3.9600000000000004 3.9600000000000004 -3.9600000000000004 3.9600000000000004 -3.9600000000000004 -3.9600000000000004Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M585.0 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="585.0" y="651" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$0</text>
+<path d="M731.4 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="731.4" y="651" font-size="12.5" font-weight="650" fill="#4c6467" text-anchor="middle" >$60k</text>
+<path d="M829.0 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="829.0" y="651" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$100k</text>
+<text x="707.0" y="672" font-size="13.5" font-weight="550" fill="#30494d" text-anchor="middle" >Whole-inventory budget</text>
+</g>
+<g id="budget-plet">
+<text x="1045.0" y="513" font-size="15.5" font-weight="700" fill="#415c89" text-anchor="middle" >PLET/RUSLE</text>
+<path d="M923 632.0 H1167" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="916" y="636.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >0%</text>
+<path d="M923 580.0 H1167" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="916" y="584.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >50%</text>
+<path d="M923 528.0 H1167" fill="none" stroke="#dce5e0" stroke-width="1"/>
+<text x="916" y="532.0" font-size="12" font-weight="400" fill="#4c6467" text-anchor="end" >100%</text>
+<path d="M1069.4 528.0 V632" fill="none" stroke="#778986" stroke-width="1.1" stroke-dasharray="2.5 3.5"/>
+<path d="M923 632.0 H984.0 V614.6666666666666 H1045.0 V588.6666666666666 H1106.0 V562.6666666666666 H1167.0" fill="none" stroke="#87570e" stroke-width="2.6"/>
+<circle cx="1069.4" cy="588.6666666666666" r="3.6" fill="#87570e" stroke="#87570e" stroke-width="1"/>
+<path d="M923 632.0 H1008.4 V623.3333333333334 H1069.4 V601.6666666666666 H1130.4 V580.0 H1167.0" fill="none" stroke="#324c62" stroke-width="2.6" stroke-dasharray="5 4"/>
+<path d="M1069.4 597.7066666666666l3.9600000000000004 3.9600000000000004 -3.9600000000000004 3.9600000000000004 -3.9600000000000004 -3.9600000000000004Z" fill="#324c62" stroke="#324c62" stroke-width="1"/>
+<path d="M923.0 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="923.0" y="651" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$0</text>
+<path d="M1069.4 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="1069.4" y="651" font-size="12.5" font-weight="650" fill="#4c6467" text-anchor="middle" >$60k</text>
+<path d="M1167.0 632 v4" fill="none" stroke="#4c6467" stroke-width="1"/>
+<text x="1167.0" y="651" font-size="12.5" font-weight="400" fill="#4c6467" text-anchor="middle" >$100k</text>
+<text x="1045.0" y="672" font-size="13.5" font-weight="550" fill="#30494d" text-anchor="middle" >Whole-inventory budget</text>
+</g>
+<text x="527" y="710" font-size="13.7" font-weight="400" fill="#30494d" text-anchor="start" >An unaffordable inventory contributes zero successes. All 24 evaluations stay in the denominator.</text>
+</g>
+<rect x="34" y="741" width="1172" height="70" rx="6" fill="#eef4f1" stroke="none" stroke-width="1"/>
+<text x="51" y="770" font-size="18" font-weight="700" fill="#17353b" text-anchor="start" >At $60,000</text>
+<text x="191" y="769" font-size="16" font-weight="600" fill="#17353b" text-anchor="start" >The statistical model favors mixed practices (11/24) over cover crops (7/24).</text>
+<text x="191" y="793" font-size="15" font-weight="400" fill="#30494d" text-anchor="start" >PLET/RUSLE favors cover crops (10/24) over mixed practices (7/24). The ranking changes with formulation.</text>
+</svg>

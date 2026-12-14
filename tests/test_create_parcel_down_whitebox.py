@@ -23,6 +23,22 @@ from whitebox_test_support import fake_whitebox_file_pipeline
 
 
 def candidates_for(labels, downstream, *, cell_area=900.0):
+    """Score parcel connections from a known acyclic raster-flow graph.
+
+    Parameters
+    ----------
+    labels : object
+        Labels supplied by the fixture or patched caller.
+    downstream : object
+        Downstream supplied by the fixture or patched caller.
+    cell_area : float, optional
+        Cell area supplied by the fixture or patched caller. Defaults to ``900.0``.
+
+    Returns
+    -------
+    object
+        Result of the fixture call to ``routing.score_candidate_connections``.
+    """
     routing.validate_cell_dag(np.asarray(downstream).reshape(-1))
     destinations = routing.compute_parcel_origin_destinations(
         np.asarray(labels), np.asarray(downstream).reshape(-1)
@@ -33,6 +49,7 @@ def candidates_for(labels, downstream, *, cell_area=900.0):
 
 
 def test_whitebox_default_pointer_encoding_all_directions():
+    """Verify whitebox default pointer encoding all directions."""
     p = np.asarray([[64, 128, 1], [32, 0, 2], [16, 8, 4]], dtype=np.uint8)
     nxt = routing.whitebox_d8_to_next(p, np.ones(p.shape, bool))
     # Directions leaving the 3x3 extent are outlets, not wrapped indexes.
@@ -46,6 +63,7 @@ def test_whitebox_default_pointer_encoding_all_directions():
 
 
 def test_invalid_esri_direction_and_nodata_target_rejected():
+    """Verify invalid esri direction and nodata target rejected."""
     with pytest.raises(ValueError, match='Invalid Whitebox'):
         routing.whitebox_d8_to_next(np.array([[3]]), np.array([[True]]))
     with pytest.raises(ValueError, match='into NoData'):
@@ -53,12 +71,14 @@ def test_invalid_esri_direction_and_nodata_target_rejected():
 
 
 def test_raster_cell_cycle_is_rejected_before_parcel_edges():
+    """Verify raster cell cycle is rejected before parcel edges."""
     with pytest.raises(ValueError, match='cell-level cycle'):
         routing.validate_cell_dag(np.array([1, 0], dtype=np.int32))
     routing.validate_cell_dag(np.array([1, 2, -1], dtype=np.int32))
 
 
 def test_chain_has_only_immediate_links_and_no_transitive_edges():
+    """Verify chain has only immediate links and no transitive edges."""
     labels = np.array([[1, 1, 2, 2, 3, 3]], dtype=np.int32)
     nxt = np.array([1, 2, 3, 4, 5, -1], dtype=np.int32)
     rows = candidates_for(labels, nxt)
@@ -70,6 +90,7 @@ def test_chain_has_only_immediate_links_and_no_transitive_edges():
 
 
 def test_gap_tracing_finds_next_parcel_and_does_not_skip_it():
+    """Verify gap tracing finds next parcel and does not skip it."""
     labels = np.array([[1, 1, 0, 0, 2, 3]])
     nxt = np.array([1, 2, 3, 4, 5, -1])
     rows = candidates_for(labels, nxt)
@@ -78,6 +99,7 @@ def test_gap_tracing_finds_next_parcel_and_does_not_skip_it():
 
 
 def test_return_to_same_parcel_after_gap_continues_to_real_destination():
+    """Verify return to same parcel after gap continues to real destination."""
     labels = np.array([[1, 0, 1, 2]])
     nxt = np.array([1, 2, 3, -1])
     rows = candidates_for(labels, nxt)
@@ -90,6 +112,7 @@ def test_aggregation_uses_own_cells_not_upstream_throughflow():
     # One source parcel's three cells trace to two different destinations:
     # 2/3 go to 2 and 1/3 goes to 3. A separate 40-cell upstream parcel that
     # flows through the source must NOT be included in its voting weight.
+    """Verify aggregation uses own cells not upstream throughflow."""
     labels = np.asarray([[4]*40 + [1,1,1,2,3]], dtype=np.int32)
     nxt = np.full(labels.size, -1, dtype=np.int32)
     nxt[:40] = 40
@@ -107,6 +130,7 @@ def test_aggregation_uses_own_cells_not_upstream_throughflow():
 
 def test_acyclic_cell_paths_can_aggregate_to_cycle_but_selection_cannot():
     # Disjoint cell paths: 1 -> 2, 2 -> 1 (never a raster D8 cycle).
+    """Verify acyclic cell paths can aggregate to cycle but selection cannot."""
     labels = np.array([[1,2,0,2,1,0]], dtype=np.int32)
     nxt = np.array([1,-1,-1,4,-1,-1], dtype=np.int32)
     rows = candidates_for(labels, nxt)
@@ -119,6 +143,7 @@ def test_acyclic_cell_paths_can_aggregate_to_cycle_but_selection_cannot():
 
 
 def test_greedy_cycle_rejection_retains_stronger_connection_and_reports_weak():
+    """Verify greedy cycle rejection retains stronger connection and reports weak."""
     evidence = [
       {'upstream_pid':6, 'downstream_pid':14,'origin_cells':85,'parcel_cells':100,'share':.85,'origin_area_m2':85.},
       {'upstream_pid':6, 'downstream_pid':20,'origin_cells':15,'parcel_cells':100,'share':.15,'origin_area_m2':15.},
@@ -133,6 +158,7 @@ def test_greedy_cycle_rejection_retains_stronger_connection_and_reports_weak():
 
 
 def test_candidate_with_dominant_outside_route_gets_no_link():
+    """Verify candidate with dominant outside route gets no link."""
     rows = [
       {'upstream_pid':6, 'downstream_pid':None,'origin_cells':90,'parcel_cells':100,'share':.9,'origin_area_m2':90.},
       {'upstream_pid':6, 'downstream_pid':14,'origin_cells':10,'parcel_cells':100,'share':.1,'origin_area_m2':10.},
@@ -143,6 +169,7 @@ def test_candidate_with_dominant_outside_route_gets_no_link():
 
 
 def test_substantial_multioutlet_split_is_unresolved_not_arbitrarily_connected():
+    """Verify substantial multioutlet split is unresolved not arbitrarily connected."""
     rows = [
       {'upstream_pid':6, 'downstream_pid':14,'origin_cells':45,'parcel_cells':100,'share':.45,'origin_area_m2':45.},
       {'upstream_pid':6, 'downstream_pid':20,'origin_cells':40,'parcel_cells':100,'share':.4,'origin_area_m2':40.},
@@ -154,6 +181,7 @@ def test_substantial_multioutlet_split_is_unresolved_not_arbitrarily_connected()
 
 
 def test_selection_is_independent_of_candidate_row_order():
+    """Verify selection is independent of candidate row order."""
     import random
     candidates = [
       {'upstream_pid':1, 'downstream_pid':2,'origin_cells':70,'parcel_cells':100,'share':.7,'origin_area_m2':70.},
@@ -167,6 +195,13 @@ def test_selection_is_independent_of_candidate_row_order():
 
 
 def test_diagnostic_csv_retains_excluded_connections_and_outside_rows(tmp_path):
+    """Verify diagnostic CSV retains excluded connections and outside rows.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     rows = [
         {'upstream_pid':6, 'downstream_pid':None,'origin_cells':10,'origin_area_m2':9000,
          'parcel_cells':20,'share':.5,'decision':'unresolved_ambiguous','reason':'tied_majority'},
@@ -180,16 +215,65 @@ def test_diagnostic_csv_retains_excluded_connections_and_outside_rows(tmp_path):
 
 
 def test_whitebox_frontend_pipeline_invokes_breach_then_d8(tmp_path, monkeypatch):
+    """Verify whitebox frontend pipeline invokes breach then d8.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     dem=tmp_path/'dem.tif'; dem.write_bytes(b'input')
     events=[]
     class FakeWhitebox:
+        """Test double implementing Fake Whitebox."""
         def set_verbose_mode(self, verbose):
+            """Assert that the Whitebox wrapper disables verbose output.
+
+            Parameters
+            ----------
+            verbose : bool
+                Whether verbose diagnostic output is requested.
+            """
             assert verbose is False
         def breach_depressions_least_cost(self, dem, out, **kwargs):
+            """Simulate the Whitebox depression-breaching operation.
+
+            Parameters
+            ----------
+            dem : pathlib.Path
+                Path used for the DEM fixture or test output.
+            out : pathlib.Path
+                Path used for the out fixture or test output.
+            **kwargs : dict
+                Keyword options used to configure the synthetic input or patched call.
+
+            Returns
+            -------
+            int
+                Numeric fixture value used in the expected calculation.
+            """
             events.append(('breach',kwargs))
             Path(out).write_bytes(b'conditioned')
             return 0
         def d8_pointer(self, dem, out, **kwargs):
+            """Write the synthetic Whitebox D8 pointer output and record its options.
+
+            Parameters
+            ----------
+            dem : pathlib.Path
+                Path used for the DEM fixture or test output.
+            out : pathlib.Path
+                Path used for the out fixture or test output.
+            **kwargs : dict
+                Keyword options used to configure the synthetic input or patched call.
+
+            Returns
+            -------
+            int
+                Numeric fixture value used in the expected calculation.
+            """
             events.append(('d8',kwargs))
             Path(out).write_bytes(b'pointer')
             return 0
@@ -201,16 +285,58 @@ def test_whitebox_frontend_pipeline_invokes_breach_then_d8(tmp_path, monkeypatch
 
 
 def test_whitebox_run_propagates_tool_failure_and_preserves_gpkg(tmp_path, monkeypatch):
+    """Verify whitebox run propagates tool failure and preserves GeoPackage.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     dem=tmp_path/'dem.tif'; dem.write_bytes(b'dem')
     class BadWhitebox:
-        def set_verbose_mode(self, verbose): pass
-        def breach_depressions_least_cost(self, *args, **kwargs): return 1
+        """Test double implementing Bad Whitebox."""
+        def set_verbose_mode(self, verbose):
+            """Accept the test call without additional side effects.
+
+            Parameters
+            ----------
+            verbose : bool
+                Whether verbose diagnostic output is requested.
+            """
+            pass
+        def breach_depressions_least_cost(self, *args, **kwargs):
+            """Simulate the Whitebox depression-breaching operation.
+
+            Parameters
+            ----------
+            *args : tuple
+                Positional arguments accepted by the fixture or patched callable.
+            **kwargs : dict
+                Keyword options used to configure the synthetic input or patched call.
+
+            Returns
+            -------
+            int
+                Numeric fixture value used in the expected calculation.
+            """
+            return 1
     monkeypatch.setitem(sys.modules,'whitebox',SimpleNamespace(WhiteboxTools=BadWhitebox))
     with pytest.raises(RuntimeError,match='conditioning failed'):
         routing.run_whitebox_d8(dem,tmp_path/'work')
 
 
 def test_cli_writes_diagnostics_and_normalized_gpkg_after_fake_whitebox(tmp_path, monkeypatch):
+    """Verify CLI writes diagnostics and normalized GeoPackage after fake whitebox.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     import sqlite3
     from test_create_parcel_down_table import write_gpkg
     gpkg=write_gpkg(tmp_path/'parcels.gpkg')
@@ -233,6 +359,7 @@ def test_cli_writes_diagnostics_and_normalized_gpkg_after_fake_whitebox(tmp_path
 
 
 def test_no_majority_threshold_is_required():
+    """Verify no majority threshold is required."""
     rows = [
         {'upstream_pid': 6, 'downstream_pid': 14, 'origin_cells': 40,
          'parcel_cells': 100, 'share': .4, 'origin_area_m2': 40.},
@@ -248,7 +375,23 @@ def test_no_majority_threshold_is_required():
 
 
 def test_whitebox_pointer_reader_rejects_misaligned_georeferencing(tmp_path):
+    """Verify whitebox pointer reader rejects misaligned georeferencing.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     def make(path, x):
+        """Write the synthetic raster required by the geometry compatibility test.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            Filesystem location read or written by the helper.
+        x : object
+            X supplied by the fixture or patched caller.
+        """
         with rasterio.open(path,'w',driver='GTiff',width=2,height=2,count=1,
                            dtype='uint8',transform=from_origin(x,2,1,1),
                            crs='EPSG:3857') as ds:

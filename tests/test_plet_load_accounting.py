@@ -5,16 +5,21 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.constants import INCH_OVER_HA_TO_LITERS
-from src.plet_rusle import (
-    calculate_plet_pathway_load_rates,
-    plet_annual_infiltration_in,
-    plet_annual_surface_runoff_in,
-    rusle_sediment_load_rate_kg_ha_yr,
-)
+from basin_bmp_sim.common.units import INCH_OVER_HA_TO_LITERS
+from basin_bmp_sim.science.formulations.plet_rusle.pathway_loads import calculate_plet_pathway_load_rates
+from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
+from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
+from basin_bmp_sim.science.sediment.rusle_delivery import rusle_sediment_load_rate_kg_ha_yr
 
 
 def _parameters() -> dict[str, float]:
+    """Build fixed PLET hydrology and pollutant-generation coefficients.
+
+    Returns
+    -------
+    dict[str, float]
+        Synthetic field values used by the regression.
+    """
     return {
         "annual_precip_in": 40.0,
         "rain_days": 100.0,

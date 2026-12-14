@@ -1,41 +1,31 @@
-"""Reusable synthetic model cases for tests that exercise scenario execution.
+"""Synthetic scientific domains for fixed-inventory annual evaluation.
 
 These builders intentionally bypass YAML and filesystem input discovery.  They
-construct the normalized ``cfg`` and ``data`` mappings consumed by ``Model`` so
+construct scientific ``cfg`` and ``data`` mappings so
 model/reproducibility tests stay independent of any shipped example dataset.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from src.constants import (
-    CFG_BMP_COST,
+from basin_bmp_sim.config.keys import (
     CFG_BMP_FAIL_RATE,
     CFG_BMP_FAIL_REDUCTION,
-    CFG_BMP_LIMIT_N,
-    CFG_BMP_LIMIT_USD,
-    CFG_BMP_SEL_PROB_VIA_COSTS,
-    CFG_BUFFER_DEPTH_FT,
-    CFG_OUTPUTS,
-    CFG_PARALLEL,
-    CFG_VERBOSE,
-    DATA_AVG_AREA_HA,
-    DATA_AVG_PERIM_M,
-    DATA_BMP_COST,
+    LOAD_MODE_PLET_RUSLE,
+    LOAD_MODE_STATISTICAL,
+)
+from basin_bmp_sim.domain.annual_input_keys import (
     DATA_BMP_EFFICIENCY,
     DATA_CPS,
     DATA_LOAD_GENERATION,
-    DATA_N_SCENARIOS,
     DATA_OUTLET_LOC,
     DATA_OUTLET_MEAN,
     DATA_OUTLET_TARGET,
     DATA_PARCELS,
     DATA_PARCEL_OUT_MAP,
-    DATA_PARCEL_P,
     DATA_PARCEL_DOWN_MAP,
     DATA_PATHWAYS,
     DATA_PLET_INPUTS,
@@ -44,35 +34,30 @@ from src.constants import (
     DATA_POLLUTANT_LOAD_RATE,
     DATA_POLLUTANT_LOAD_RATE_IS_AGGREGATE,
     DATA_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS,
-    DATA_RANDOM_SEED,
     DATA_RUSLE_INPUTS,
     DATA_GROUNDWATER_CONCENTRATIONS,
-    LOAD_MODE_PLET_RUSLE,
-    LOAD_MODE_STATISTICAL,
 )
 
 
-def _base_cfg(
-    outputs: Path,
-    *,
-    n_jobs: int,
-    bmp_limit_n: int,
-) -> dict[str, Any]:
-    return {
-        CFG_OUTPUTS: str(Path(outputs).resolve()),
-        CFG_VERBOSE: False,
-        CFG_PARALLEL: {"n_jobs": int(n_jobs)},
-        CFG_BMP_LIMIT_N: int(bmp_limit_n),
-        CFG_BMP_LIMIT_USD: None,
-        CFG_BMP_COST: None,
-        CFG_BMP_SEL_PROB_VIA_COSTS: False,
-        CFG_BMP_FAIL_RATE: 0.0,
-        CFG_BMP_FAIL_REDUCTION: 0.5,
-        CFG_BUFFER_DEPTH_FT: 10.0,
-    }
+def _base_cfg() -> dict[str, Any]:
+    """Return fixed scientific response settings for the test domain.
+
+    Returns
+    -------
+    dict
+        Scientific settings without physical generation or execution controls.
+    """
+    return {CFG_BMP_FAIL_RATE: 0.0, CFG_BMP_FAIL_REDUCTION: 0.5}
 
 
 def _base_spatial_and_routing() -> dict[str, Any]:
+    """Build the synthetic parcel, outlet and routing inputs.
+
+    Returns
+    -------
+    dict[str, Any]
+        Fixture mapping containing ``delivery_ratios``.
+    """
     parcel_ids = ["P1", "P2", "P3"]
     parcels = pd.DataFrame(
         {
@@ -96,34 +81,24 @@ def _base_spatial_and_routing() -> dict[str, Any]:
     )
     return {
         DATA_PARCELS: parcels,
-        DATA_PARCEL_P: pd.DataFrame(
-            {
-                "pid": parcel_ids,
-                "probability": [0.20, 0.35, 0.45],
-            }
-        ),
         DATA_PARCEL_DOWN_MAP: {pid: None for pid in parcel_ids},
         DATA_PARCEL_OUT_MAP: {pid: ["O1"] for pid in parcel_ids},
         DATA_OUTLET_LOC: pd.DataFrame({"oid": ["O1"]}),
         DATA_OUTLET_TARGET: None,
         DATA_OUTLET_MEAN: None,
         "delivery_ratios": delivery,
-        DATA_AVG_AREA_HA: float(parcels["area_ha"].mean()),
-        DATA_AVG_PERIM_M: float(parcels["perim_m"].mean()),
-        DATA_BMP_COST: None,
     }
 
 
-def make_statistical_case(
-    outputs: Path,
-    *,
-    n_jobs: int = 1,
-    n_scenarios: int = 2,
-    random_seed: int = 202501,
-    bmp_limit_n: int = 3,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return a complete synthetic statistical-mode model case."""
-    cfg = _base_cfg(outputs, n_jobs=n_jobs, bmp_limit_n=bmp_limit_n)
+def make_statistical_case() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Construct validated scientific tables for a synthetic annual domain.
+
+    Returns
+    -------
+    tuple of dict and dict
+        Scientific configuration and prepared table values.
+    """
+    cfg = _base_cfg()
     data = _base_spatial_and_routing()
 
     pollutants = ["TN", "TP"]
@@ -169,8 +144,6 @@ def make_statistical_case(
 
     data.update(
         {
-            DATA_RANDOM_SEED: int(random_seed),
-            DATA_N_SCENARIOS: int(n_scenarios),
             DATA_POLLUTANTS: pollutants,
             DATA_CPS: cps_codes,
             DATA_BMP_EFFICIENCY: pd.DataFrame(efficiency_rows),
@@ -187,21 +160,15 @@ def make_statistical_case(
     return cfg, data
 
 
-def make_plet_rusle_case(
-    outputs: Path,
-    *,
-    n_jobs: int = 1,
-    n_scenarios: int = 2,
-    random_seed: int = 202503,
-    bmp_limit_n: int = 3,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return a complete synthetic PLET/RUSLE model case.
+def make_plet_rusle_case() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Construct validated scientific tables for a synthetic annual domain.
 
-    The hydrology lookup is an in-memory user-input manifestation.  Its values
-    are intentionally different from common PLET defaults so tests verify the
-    configured table is used rather than any hidden source-level fallback.
+    Returns
+    -------
+    tuple of dict and dict
+        Scientific configuration and prepared table values.
     """
-    cfg = _base_cfg(outputs, n_jobs=n_jobs, bmp_limit_n=bmp_limit_n)
+    cfg = _base_cfg()
     data = _base_spatial_and_routing()
 
     pollutants = ["TN", "TP", "TSS"]
@@ -209,6 +176,7 @@ def make_plet_rusle_case(
 
     plet = pd.DataFrame(
         [
+            {"pid": None, "parameter": "avg_rain_in", "value": 1.2148148148148146},
             {"pid": None, "parameter": "annual_precip_in", "value": 38.0},
             {"pid": None, "parameter": "rain_days", "value": 95.0},
             {"pid": None, "parameter": "rain_correction_fraction", "value": 0.82},
@@ -294,8 +262,6 @@ def make_plet_rusle_case(
 
     data.update(
         {
-            DATA_RANDOM_SEED: int(random_seed),
-            DATA_N_SCENARIOS: int(n_scenarios),
             DATA_POLLUTANTS: pollutants,
             DATA_CPS: cps_codes,
             DATA_BMP_EFFICIENCY: pd.DataFrame(efficiency_rows),

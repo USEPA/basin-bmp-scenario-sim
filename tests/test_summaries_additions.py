@@ -1,13 +1,16 @@
+"""Regression tests for summaries additions."""
+
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.summaries import BMPSummaryCollector, _compute_statistics
+from basin_bmp_sim.science.accounting.bmp_summaries import BMPSummaryCollector, _compute_statistics
 
 
 def test_compute_statistics_returns_nan_summary_for_empty_input() -> None:
+    """Verify compute statistics returns NaN summary for empty input."""
     stats = _compute_statistics(np.asarray([], dtype=float))
 
     assert stats["count"] == 0
@@ -21,6 +24,7 @@ def test_compute_statistics_returns_nan_summary_for_empty_input() -> None:
 
 
 def test_compute_statistics_ignores_nonfinite_values() -> None:
+    """Verify compute statistics ignores nonfinite values."""
     stats = _compute_statistics(np.asarray([1.0, np.nan, 3.0, np.inf, 5.0], dtype=float))
 
     assert stats["count"] == 3
@@ -31,6 +35,7 @@ def test_compute_statistics_ignores_nonfinite_values() -> None:
 
 
 def test_summary_dataframe_uses_nan_for_undefined_mass_ratios() -> None:
+    """Verify summary dataframe uses NaN for undefined mass ratios."""
     collector = BMPSummaryCollector(["TN"], scenario_id=1)
     collector.add_bmp_record(
         {
@@ -55,6 +60,7 @@ def test_summary_dataframe_uses_nan_for_undefined_mass_ratios() -> None:
 
 
 def test_summary_dataframe_counts_failures_with_failures_count_column() -> None:
+    """Verify summary dataframe counts failures with failures count column."""
     collector = BMPSummaryCollector(["TN"], scenario_id=2)
     collector.add_bmp_record(
         {
@@ -86,6 +92,7 @@ def test_summary_dataframe_counts_failures_with_failures_count_column() -> None:
 
 
 def test_summary_dataframe_does_not_emit_pid_rollup_columns() -> None:
+    """Verify summary dataframe does not emit PID rollup columns."""
     collector = BMPSummaryCollector(["TN"], scenario_id=3)
     collector.add_bmp_record(
         {
@@ -118,6 +125,7 @@ def test_summary_dataframe_does_not_emit_pid_rollup_columns() -> None:
 
 
 def test_generate_rollup_summary_uses_all_cps_label() -> None:
+    """Verify generate rollup summary uses all cps label."""
     collector = BMPSummaryCollector(["TN"], scenario_id=4)
     collector.add_bmp_record(
         {
@@ -152,6 +160,7 @@ def test_generate_rollup_summary_uses_all_cps_label() -> None:
 
 
 def test_generate_summary_dataframe_is_empty_before_any_records() -> None:
+    """Verify generate summary dataframe is empty before any records."""
     collector = BMPSummaryCollector(["TN"], scenario_id=5)
 
     summary_df = collector.generate_summary_dataframe()

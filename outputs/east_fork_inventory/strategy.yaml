@@ -1,0 +1,20 @@
+# Illustrative implementation experiment, not a site-specific adoption model.
+schema_version: 1
+base_seed: 42
+n_realizations: 12
+max_placements: 20
+practices:
+  - cps: 340
+    weight: 1
+    cost_components:
+      - unit: usd/ha
+        statistics: {min: 50, max: 100}
+parcel_source:
+  path: inputs/parcels/parcels_ex1dot1_lit_based_load_gen_deterministic.gpkg
+  parcel_table: parcels
+  domain_path: inputs/domain/east_fork_domain.gpkg
+  weight_table: input_selection_weight
+  downstream_table: parcel_down
+  # Explicit demonstration assumption. For a real study, use a parcel-specific
+  # eligibility table based on land use, physical feasibility and adoption.
+  default_eligible_cps: [340]

@@ -1,0 +1,159 @@
+name: Dependency verification
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - requirements.txt
+      - .github/workflows/dependency-verification.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        stack:
+          - {python: '3.10', pandas: '2.2'}
+          - {python: '3.12', pandas: '2.3'}
+          - {python: '3.12', pandas: '3'}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.stack.python }}
+      # The custom GeoPackage layer test calls GDAL's standalone ogrinfo program.
+      - name: Install GDAL utilities on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gdal-bin
+      - name: Install GDAL utilities on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'gdal'
+          & "$env:CONDA\Scripts\conda.exe" create -y -p $prefix --override-channels -c conda-forge libgdal-core
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$prefix\Library\bin" >> $env:GITHUB_PATH
+      - run: ogrinfo --version
+      - run: python -m pip install -e . "pandas==${{ matrix.stack.pandas }}.*"
+      - run: python -m pip check
+      - run: python -m pip freeze
+      - run: python -m pytest tests scripts --junitxml=test-results.xml
+      - run: python scripts/check_docstrings.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tests-${{ matrix.os }}-python-${{ matrix.stack.python }}-pandas-${{ matrix.stack.pandas }}
+          path: test-results.xml
+          if-no-files-found: error
+  build-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip wheel --no-deps -w dist .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installed-distribution-inputs
+          path: |
+            dist/*.whl
+            scripts/verify_installed_distribution.py
+            examples/independent/
+          if-no-files-found: error
+  installed-wheel:
+    needs: build-wheel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: installed-distribution-inputs
+          path: ${{ runner.temp }}/basin-bmp-wheel-inputs
+      - name: Install the wheel once and verify both stages
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          root = Path(os.environ['RUNNER_TEMP'])
+          environment = root / 'basin-bmp-wheel-env'
+          subprocess.run([sys.executable, '-m', 'venv', str(environment)], check=True)
+          python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+          inputs = root / 'basin-bmp-wheel-inputs'
+          wheel, = (inputs / 'dist').glob('*.whl')
+          subprocess.run([str(python), '-I', '-m', 'pip', 'install', str(wheel)], check=True, cwd=root)
+          for stage in ('core', 'reporting'):
+              subprocess.run([str(python), '-I', str(inputs / 'scripts/verify_installed_distribution.py'),
+                              stage, str(inputs / 'examples/independent'), str(root / 'basin-bmp-acceptance'),
+                              '--wheel', str(wheel)], check=True, cwd=root)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: installed-wheel-${{ runner.os }}
+          path: ${{ runner.temp }}/basin-bmp-acceptance/
+          if-no-files-found: error
+  release-evidence:
+    needs: [test, build-wheel, installed-wheel]
+    if: always() && needs.build-wheel.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: installed-distribution-inputs
+          path: ${{ runner.temp }}/basin-bmp-wheel-inputs
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installed-wheel-*
+          merge-multiple: false
+          path: ${{ runner.temp }}/basin-bmp-host-reports
+      - name: Review matching Windows and Linux evidence
+        shell: python
+        run: |
+          import importlib.util
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          root = Path(os.environ['RUNNER_TEMP'])
+          inputs = root / 'basin-bmp-wheel-inputs'
+          environment = root / 'basin-bmp-gate-env'
+          subprocess.run([sys.executable, '-m', 'venv', str(environment)], check=True)
+          python = environment / 'bin/python'
+          wheel, = (inputs / 'dist').glob('*.whl')
+          subprocess.run([str(python), '-I', '-m', 'pip', 'install', str(wheel)], check=True, cwd=root)
+          reports = root / 'basin-bmp-host-reports'
+          spec = importlib.util.spec_from_file_location('installed_verification', inputs / 'scripts/verify_installed_distribution.py')
+          helper = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(helper)
+          hosts = {system: helper.completed_host_evidence(reports / ('installed-wheel-' + system), wheel, system)
+                   for system in ('Linux', 'Windows')}
+          command = [str(python), '-I', '-m', 'basin_bmp_sim.verification.release_gate',
+                     '--report', str(root / 'basin-bmp-readiness.json'), '--require-ready']
+          acceptance = next((host['acceptance'] for host in hosts.values() if host is not None), None)
+          if acceptance is not None:
+              command.extend(['--acceptance', str(acceptance)])
+          for system, host in hosts.items():
+              if host is not None:
+                  command.extend(['--' + system.lower(), str(host['portability'])])
+          subprocess.run(command, check=True, cwd=root)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: architecture-release-readiness
+          path: ${{ runner.temp }}/basin-bmp-readiness.json
+          if-no-files-found: error

@@ -17,7 +17,23 @@ _SHAPE_WARNING = r"^Setting the shape on a NumPy array has been deprecated in Nu
 
 
 def read_band(dataset: Any, band: int = 1, **kwargs: Any) -> Any:
-    """Read an unchanged raster band, hiding only the NumPy 2.5 shape warning."""
+    """Read an unchanged raster band, hiding only the NumPy 2.5 shape warning.
+
+    Parameters
+    ----------
+    dataset : Any
+        Open rasterio dataset whose data, validity or georeferencing is
+        read.
+    band : int
+        One-based raster band number.
+    **kwargs : dict
+        Additional keyword arguments forwarded to the underlying operation.
+
+    Returns
+    -------
+    numpy.ndarray
+        Raster values or validity mask returned unchanged by rasterio.
+    """
     with warnings.catch_warnings():
         warnings.filterwarnings(
             "ignore", message=_SHAPE_WARNING, category=DeprecationWarning
@@ -26,7 +42,23 @@ def read_band(dataset: Any, band: int = 1, **kwargs: Any) -> Any:
 
 
 def read_mask(dataset: Any, band: int = 1, **kwargs: Any) -> Any:
-    """Read an unchanged GDAL validity mask, hiding only the same warning."""
+    """Read an unchanged GDAL validity mask, hiding only the same warning.
+
+    Parameters
+    ----------
+    dataset : Any
+        Open rasterio dataset whose data, validity or georeferencing is
+        read.
+    band : int
+        One-based raster band number.
+    **kwargs : dict
+        Additional keyword arguments forwarded to the underlying operation.
+
+    Returns
+    -------
+    numpy.ndarray
+        Raster values or validity mask returned unchanged by rasterio.
+    """
     with warnings.catch_warnings():
         warnings.filterwarnings(
             "ignore", message=_SHAPE_WARNING, category=DeprecationWarning

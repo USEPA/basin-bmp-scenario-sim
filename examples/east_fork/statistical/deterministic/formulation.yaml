@@ -1,0 +1,32 @@
+# Scientific assumptions and inputs for the bundled annual evaluator.
+domain: domain.gpkg
+parcels: parcels.gpkg
+outlets: outlets.gpkg
+bmp_efficiency: bmp_efficiency.csv
+pollutants:
+- TN
+- TP
+- TSS
+cps:
+- 340
+- 329
+- 590
+- 412
+- 656
+- 313
+animal_operations: animal_operations.gpkg
+feedlot_bmp_cps:
+- 313
+manure_loading:
+  method: mass_based
+  surface_pathway: surface
+  excretion_factors: excretion_factors.csv
+load_generation:
+  mode: statistical
+pollutant_load_rate_pathway_fractions:
+  TN: {surface: 0.3, shallow subsurface: 0.4, deep subsurface: 0.3}
+  TP: {surface: 0.3, shallow subsurface: 0.4, deep subsurface: 0.3}
+  # Surface-only sediment reference case. See ../pathways.md.
+  TSS: {surface: 1.0, shallow subsurface: 0.0, deep subsurface: 0.0}
+bmp_fail_rate: 0.0
+bmp_fail_reduction: 0.0

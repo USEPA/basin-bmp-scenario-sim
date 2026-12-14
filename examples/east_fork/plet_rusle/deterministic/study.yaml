@@ -1,0 +1,33 @@
+# Master study: execution, implementation alternatives and decision analysis.
+schema_version: 1
+evaluation: evaluation.yaml
+strategy_defaults:
+  schema_version: 1
+  base_seed: 42
+  n_realizations: 3
+  parcel_source:
+    path: parcels.gpkg
+    parcel_table: parcels
+    domain_path: domain.gpkg
+    weight_table: input_selection_weight
+    downstream_table: parcel_down
+    eligibility_table: field_eligibility_cover
+  deterministic_design: true
+  cost_table: bmp_cost.csv
+strategies:
+- name: cover_20
+  max_placements: 20
+  practices:
+  - 340
+execution:
+  retention: summary
+  workers: 1
+  batch_size: 2
+  quantile_sample_size: 64
+analysis:
+  budget_usd: 20000
+  cost_effectiveness:
+    metric: TN_export
+    location: '1'
+    quantity: change
+    direction: decrease

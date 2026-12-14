@@ -16,7 +16,20 @@ import numpy as np
 
 
 def _integer_id(value: object) -> int:
-    """Convert a parcel ID into the integer key required by the model schema."""
+    """Convert a parcel ID into the integer key required by the model schema.
+
+    Parameters
+    ----------
+    value : object
+        Source scalar to normalize or validate before using it in the
+        generated inputs.
+
+    Returns
+    -------
+    int
+        Integral parcel ID, with invalid or nonintegral representations
+        rejected.
+    """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"Invalid boolean parcel ID: {value!r}")
     text = str(value).strip()
@@ -38,6 +51,26 @@ def direct_edges_from_d8(
     the trace: A -> B -> C produces (A,B) and (B,C), **not** (A,C).
     Multiple parcel boundary outlets are allowed; edges are deduplicated.
     D8 loops in unlabeled background terminate without creating spurious edges.
+
+    Parameters
+    ----------
+    pid_raster : np.ndarray
+        Parcel code raster aligned to the DEM; zero denotes background.
+    next_r : np.ndarray
+        Downstream raster row or column for each cell; negative indices
+        identify terminals.
+    next_c : np.ndarray
+        Downstream raster row or column for each cell; negative indices
+        identify terminals.
+    code_to_pid : Mapping[int, object]
+        Mapping from nonzero raster parcel codes to original parcel
+        identifiers.
+
+    Returns
+    -------
+    list of tuple of int
+        Sorted unique source/downstream parcel pairs reached by tracing the
+        D8 grid.
     """
     if (pid_raster.shape != next_r.shape or pid_raster.shape != next_c.shape
             or pid_raster.ndim != 2):
@@ -50,7 +83,19 @@ def direct_edges_from_d8(
     edges: set[tuple[int, int]] = set()
 
     def next_parcel_in_gap(index: int) -> int:
-        """First nonzero parcel downstream from a background cell, or zero."""
+        """First nonzero parcel downstream from a background cell, or zero.
+
+        Parameters
+        ----------
+        index : int
+            Flattened raster cell index at which downstream tracing begins.
+
+        Returns
+        -------
+        int
+            First nonzero downstream parcel code, or zero for a
+            terminal/background-only path.
+        """
         path: list[int] = []
         positions: set[int] = set()
         while True:
@@ -112,6 +157,19 @@ def validate_direct_edges(
 
     Uses an iterative graph traversal so long drainage chains cannot exceed
     Python's recursion depth. Source and target parcel IDs must be known.
+
+    Parameters
+    ----------
+    edges : Iterable[tuple[int, int]]
+        Directed source-parcel and immediate-downstream-parcel ID pairs.
+    known_parcel_ids : Iterable[object]
+        Complete parcel domain used to reject links to unknown IDs.
+
+    Returns
+    -------
+    list of tuple of int
+        Sorted unique source/downstream pairs using known IDs and containing
+        no self-loops or directed cycles.
     """
     ids = [_integer_id(pid) for pid in known_parcel_ids]
     if len(set(ids)) != len(ids):
@@ -164,7 +222,19 @@ def validate_direct_edges(
 
 
 def _parcels_pid_is_unique(conn: sqlite3.Connection) -> bool:
-    """Whether SQLite permits FOREIGN KEY references to ``parcels(pid)``."""
+    """Whether SQLite permits FOREIGN KEY references to ``parcels(pid)``.
+
+    Parameters
+    ----------
+    conn : sqlite3.Connection
+        Open SQLite connection used for the specified table operation.
+
+    Returns
+    -------
+    bool
+        Whether pid has a primary-key or unique constraint usable by SQLite
+        foreign keys.
+    """
     info = conn.execute('PRAGMA table_info("parcels")').fetchall()
     if any(col[1] == 'pid' and col[5] for col in info):
         return True
@@ -189,6 +259,21 @@ def write_gpkg_parcel_down(
     a create, insert or metadata write fails. Other GeoPackage layers and tables
     are not modified. Use an external copy/backup if the previous graph must
     remain available after a successful replacement.
+
+    Parameters
+    ----------
+    gpkg : str | Path
+        GeoPackage containing the parcel relationship table.
+    edges : Iterable[tuple[int, int]]
+        Directed source-parcel and immediate-downstream-parcel ID pairs.
+    known_parcel_ids : Iterable[object]
+        Complete parcel domain used to reject links to unknown IDs.
+
+    Returns
+    -------
+    int
+        Number of validated normalized links written in the committed
+        GeoPackage transaction.
     """
     gpkg = Path(gpkg)
     if gpkg.suffix.lower() != '.gpkg' or not gpkg.is_file():
@@ -229,20 +314,8 @@ def write_gpkg_parcel_down(
             )
         fk_clause = (', FOREIGN KEY(pid) REFERENCES parcels(pid), '
                      'FOREIGN KEY(pid_down) REFERENCES parcels(pid)' if use_fk else '')
-        # An explicit migration: remove obsolete parcel_up only while writing
-        # the new required parcel_down table. The model never reads parcel_up.
-        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='parcel_up'").fetchone():
-            for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'"):
-                if table == 'parcel_up' or table.startswith('sqlite_'):
-                    continue
-                safe_table = table.replace('"', '""')
-                refs = conn.execute(f'PRAGMA foreign_key_list("{safe_table}")').fetchall()
-                if any(str(fk[2]).lower() == 'parcel_up' for fk in refs):
-                    raise ValueError(f"Cannot remove legacy parcel_up: {table!r} references it")
         conn.execute('BEGIN IMMEDIATE')
         conn.execute('DROP TABLE IF EXISTS "parcel_down"')
-        conn.execute('DROP TABLE IF EXISTS "parcel_up"')
-        conn.execute("DELETE FROM gpkg_contents WHERE table_name='parcel_up'")
         conn.execute('CREATE TABLE "parcel_down" ('
                      'id INTEGER PRIMARY KEY AUTOINCREMENT, '
                      'pid INTEGER NOT NULL UNIQUE, pid_down INTEGER NOT NULL, '
@@ -268,7 +341,15 @@ def write_gpkg_parcel_down(
 
 
 def write_normalized_csv(path: str | Path, edges: Iterable[tuple[int, int]]) -> None:
-    """Optionally export the same one-edge-per-row model table to CSV."""
+    """Optionally export the same one-edge-per-row model table to CSV.
+
+    Parameters
+    ----------
+    path : str | Path
+        Destination CSV for normalized source/downstream parcel pairs.
+    edges : Iterable[tuple[int, int]]
+        Directed source-parcel and immediate-downstream-parcel ID pairs.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('w', newline='', encoding='utf-8') as out:

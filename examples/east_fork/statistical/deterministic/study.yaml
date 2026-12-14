@@ -1,0 +1,30 @@
+# Master study: execution, implementation alternatives and decision analysis.
+schema_version: 1
+evaluation: evaluation.yaml
+strategies:
+- name: up_to_20_placements
+  strategy: strategies/cover_20.yaml
+- name: up_to_10_placements
+  strategy: strategies/cover_10.yaml
+execution:
+  retention: summary
+  workers: 1
+  batch_size: 2
+  quantile_sample_size: 64
+analysis:
+  budget_usd: 20000
+  cost_effectiveness:
+    metric: TN_export
+    location: '1'
+    quantity: change
+    direction: decrease
+  objectives:
+  - metric: TN_export
+    location: '1'
+    quantity: scenario
+    direction: decrease
+  - metric: TP_export
+    location: '1'
+    quantity: scenario
+    direction: decrease
+  scientific_comparability_confirmed: true

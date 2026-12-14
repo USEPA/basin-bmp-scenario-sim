@@ -1,47 +1,57 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "basin-bmp-sim"
 version = "0.1.0"
-description = "Watershed BMP scenario simulation model"
+description = "BMP inventory generation, model formulation evaluation and uncertainty analysis for watershed management"
 readme = "readme.md"
 requires-python = ">=3.10"
 authors = [
   { name = "USEPA" }
 ]
-license = { text = "Apache-2.0" }
+license = "MIT"
+license-files = ["license.md"]
 dependencies = [
   "numpy",
   "pandas>=2.2",
-  "python-calamine",
-  "xlsxwriter",
-  "geopandas",
-  "shapely",
-  "pyproj",
-  "matplotlib",
   "pyyaml",
-  "pyarrow",
-  "pytest",
-  "requests",
+  "matplotlib>=3.6",
+  "python-calamine",
+  "geopandas>=1.0",
+  "shapely>=2.1",
+  "pyproj",
   "rasterio",
   "pyogrio",
   "fiona",
+  "requests",
+  "urllib3>=1.26",
+  "whitebox>=2.3",
+  # Study benchmarks and regression checks.
+  "psutil",
+  "pytest",
+  "pyarrow",
+  "xlsxwriter",
 ]
-
-[project.optional-dependencies]
-# For the WhiteboxTools D8 parcel-connectivity builder.
-hydrology = ["whitebox>=2.3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"
 python_files = ["test_*.py"]
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["src"]
+where = ["src"]
+include = ["basin_bmp_sim*", "reference_backend*"]
 
 [tool.setuptools.package-data]
-src = ["data/afo/manure_excretion_reference.csv"]
+basin_bmp_sim = ["data/afo/manure_excretion_reference.csv"]
+
+[project.scripts]
+basin-bmp-generate = "basin_bmp_sim.execution.generate_inventory:main"
+basin-bmp-analyze = "basin_bmp_sim.execution.analyze_inventory:main"
+basin-bmp-stream = "basin_bmp_sim.execution.stream_inventory:main"
+basin-bmp-plot = "basin_bmp_sim.execution.plot_inventory:main"
+basin-bmp-run = "basin_bmp_sim.execution.study:run_main"
+basin-bmp-report = "basin_bmp_sim.execution.study:report_main"

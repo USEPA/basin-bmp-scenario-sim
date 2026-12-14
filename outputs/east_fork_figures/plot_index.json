@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "kind": "bmp_decision_plots",
+  "report_sha256": "d690c507ed4ecee4c3fb74a22325c1772bdbbe47ea933c2ba7a921014757faed",
+  "plots": [
+    {
+      "file": "0001_trajectory.svg",
+      "kind": "trajectory",
+      "title": "illustrative_cover_crops: attributed change (12 selected paths)",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "axis": "count",
+      "interpretation": "Attributed changes, not independently simulated partial inventories; budget uses last affordable prefix.",
+      "sample_selection": "Earliest evaluation IDs, not a random sample"
+    },
+    {
+      "file": "0002_trajectory.svg",
+      "kind": "trajectory",
+      "title": "illustrative_cover_crops: attributed change (12 selected paths)",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "axis": "cost",
+      "interpretation": "Attributed changes, not independently simulated partial inventories; budget uses last affordable prefix.",
+      "sample_selection": "Earliest evaluation IDs, not a random sample"
+    },
+    {
+      "file": "0003_distribution.svg",
+      "kind": "distribution",
+      "title": "illustrative_cover_crops: exact histogram (n=12)",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "scenario",
+      "histogram_method": "exact"
+    },
+    {
+      "file": "0004_distribution.svg",
+      "kind": "distribution",
+      "title": "illustrative_cover_crops: exact histogram (n=12)",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "baseline",
+      "histogram_method": "exact"
+    },
+    {
+      "file": "0005_distribution.svg",
+      "kind": "distribution",
+      "title": "illustrative_cover_crops: exact histogram (n=12)",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "change",
+      "histogram_method": "exact"
+    },
+    {
+      "file": "0006_variance.svg",
+      "kind": "variance",
+      "title": "illustrative_cover_crops: descriptive finite-ensemble variance",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "scenario"
+    },
+    {
+      "file": "0007_variance.svg",
+      "kind": "variance",
+      "title": "illustrative_cover_crops: descriptive finite-ensemble variance",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "baseline"
+    },
+    {
+      "file": "0008_variance.svg",
+      "kind": "variance",
+      "title": "illustrative_cover_crops: descriptive finite-ensemble variance",
+      "strategy": "illustrative_cover_crops",
+      "metric": "TN_export",
+      "location": "1",
+      "quantity": "change"
+    },
+    {
+      "file": "0009_conditional.svg",
+      "kind": "conditional",
+      "title": "illustrative_cover_crops: nitrogen_reduction by parameter set",
+      "strategy": "illustrative_cover_crops",
+      "target": {
+        "name": "nitrogen_reduction",
+        "metric": "TN_export",
+        "location": "1",
+        "quantity": "change",
+        "operator": "<=",
+        "threshold": -100
+      }
+    },
+    {
+      "file": "0010_budget.svg",
+      "kind": "budget",
+      "title": "nitrogen_reduction: attainment at attributed prefixes",
+      "target": {
+        "name": "nitrogen_reduction",
+        "metric": "TN_export",
+        "location": "1",
+        "quantity": "change",
+        "operator": "<=",
+        "threshold": -100.0
+      },
+      "strategies": [
+        "illustrative_cover_crops"
+      ],
+      "interpretation": "Attributed changes, not independently simulated partial inventories; budget uses last affordable prefix. Shading shows unknown-cost bounds, not confidence intervals."
+    },
+    {
+      "file": "0011_tradeoff.svg",
+      "kind": "tradeoff",
+      "title": "Strategy cost versus attainment: nitrogen_reduction",
+      "target": {
+        "name": "nitrogen_reduction",
+        "metric": "TN_export",
+        "location": "1",
+        "quantity": "change",
+        "operator": "<=",
+        "threshold": -100
+      }
+    },
+    {
+      "file": "0012_effectiveness.svg",
+      "kind": "effectiveness",
+      "title": "Mean cost per beneficial unit (known costs, positive benefits only)",
+      "definition": {
+        "metric": "TN_export",
+        "location": "1",
+        "quantity": "change",
+        "direction": "decrease"
+      },
+      "included_evaluations": {
+        "illustrative_cover_crops": 12
+      }
+    }
+  ],
+  "interpretation": "Descriptive results, not confidence intervals. Missing plots indicate unavailable or unselected data."
+}

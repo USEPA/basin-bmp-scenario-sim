@@ -1,0 +1,61 @@
+# Master study: execution, implementation alternatives and decision analysis.
+schema_version: 1
+evaluation: evaluation.yaml
+strategy_defaults:
+  schema_version: 1
+  base_seed: 42
+  n_realizations: 100
+  parcel_source:
+    path: parcels.gpkg
+    parcel_table: parcels
+    domain_path: domain.gpkg
+    weight_table: input_selection_weight
+    downstream_table: parcel_down
+    eligibility_table: field_eligibility_mixed
+  cost_table: bmp_cost.csv
+strategies:
+- name: mixed_100
+  max_placements: 100
+  practices:
+  - 340
+  - 329
+  - 590
+- name: mixed_300
+  max_placements: 300
+  practices:
+  - 340
+  - 329
+  - 590
+- name: cover_300
+  parcel_source:
+    path: parcels.gpkg
+    parcel_table: parcels
+    domain_path: domain.gpkg
+    weight_table: input_selection_weight
+    downstream_table: parcel_down
+    eligibility_table: field_eligibility_cover
+  max_placements: 300
+  practices:
+  - 340
+execution:
+  retention: summary
+  workers: 2
+  batch_size: 8
+  quantile_sample_size: 1000
+analysis:
+  budget_usd: 600000
+  cost_effectiveness:
+    metric: TN_export
+    location: '1'
+    quantity: change
+    direction: decrease
+  objectives:
+  - metric: TN_export
+    location: '1'
+    quantity: scenario
+    direction: decrease
+  - metric: TP_export
+    location: '1'
+    quantity: scenario
+    direction: decrease
+  scientific_comparability_confirmed: true

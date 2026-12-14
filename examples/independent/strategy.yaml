@@ -1,0 +1,28 @@
+schema_version: 1
+base_seed: 42
+n_realizations: 12
+max_placements: 2
+practices:
+  - cps: 340
+    weight: 2
+    design_family: infield
+    cost_components:
+      - unit: usd/ha
+        statistics: {min: 50, max: 100}
+  - cps: 8001
+    weight: 1
+    design_family: grassed
+    cost_components:
+      - unit: usd/m
+        statistics: {value: 12}
+parcels:
+  - pid: field-A
+    area_ha: 8.2
+    perim_m: 1200
+    weight: 1
+    eligible_cps: [340, 8001]
+  - pid: field-B
+    area_ha: 4.1
+    perim_m: 800
+    weight: 2
+    eligible_cps: [340]

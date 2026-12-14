@@ -1,0 +1,23 @@
+# Analyze the three scientific modes after the independent tutorial commands.
+schema_version: 1
+analysis_mode: records
+strategies:
+  - name: deterministic
+    results_dir: ../../outputs/independent_modes/deterministic
+  - name: parameter_perturbation
+    results_dir: ../../outputs/independent_modes/parameter_perturbation
+  - name: stochastic
+    results_dir: ../../outputs/independent_modes/stochastic
+budget_usd: 1500
+targets:
+  - name: recharge_goal
+    metric: recharge_volume
+    location: basin
+    quantity: change
+    operator: '>='
+    threshold: 100
+cost_effectiveness:
+  metric: recharge_volume
+  location: basin
+  quantity: change
+  direction: increase

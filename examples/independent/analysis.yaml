@@ -1,0 +1,18 @@
+schema_version: 1
+strategies:
+- name: illustrative_strategy
+  results_dir: ../../outputs/manual/stream
+budget_usd: 1500
+targets:
+- name: recharge_goal
+  metric: recharge_volume
+  location: basin
+  quantity: change
+  operator: '>='
+  threshold: 100
+cost_effectiveness:
+  metric: recharge_volume
+  location: basin
+  quantity: change
+  direction: increase
+analysis_mode: records

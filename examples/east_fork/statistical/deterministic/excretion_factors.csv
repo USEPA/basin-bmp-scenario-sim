@@ -1,0 +1,34 @@
+species,parameter,value,mean,sd,units,source
+Dairy,representative_mass_kg,640,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Dairy,tn_kg_1000kg_day,0.45,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Dairy,tp_kg_1000kg_day,0.094,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Beef,representative_mass_kg,360,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Beef,tn_kg_1000kg_day,0.34,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Beef,tp_kg_1000kg_day,0.092,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Veal,representative_mass_kg,91,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Veal,tn_kg_1000kg_day,0.27,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Veal,tp_kg_1000kg_day,0.066,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Swine,representative_mass_kg,61,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Swine,tn_kg_1000kg_day,0.52,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Swine,tp_kg_1000kg_day,0.18,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Sheep,representative_mass_kg,27,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Sheep,tn_kg_1000kg_day,0.42,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Sheep,tp_kg_1000kg_day,0.087,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Goat,representative_mass_kg,64,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Goat,tn_kg_1000kg_day,0.45,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Goat,tp_kg_1000kg_day,0.11,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Horse,representative_mass_kg,450,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Horse,tn_kg_1000kg_day,0.30,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Horse,tp_kg_1000kg_day,0.071,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Layer,representative_mass_kg,1.8,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Layer,tn_kg_1000kg_day,0.84,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Layer,tp_kg_1000kg_day,0.30,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Broiler,representative_mass_kg,0.9,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Broiler,tn_kg_1000kg_day,1.1,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Broiler,tp_kg_1000kg_day,0.30,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Turkey,representative_mass_kg,6.8,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Turkey,tn_kg_1000kg_day,0.62,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Turkey,tp_kg_1000kg_day,0.23,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean
+Duck,representative_mass_kg,1.4,,,kg,ASAE D384.1 FEB03 Table 1 footnote
+Duck,tn_kg_1000kg_day,1.5,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (TKN as TN); example fixed reference mean
+Duck,tp_kg_1000kg_day,0.54,,,kg/1000kg/day,ASAE D384.1 FEB03 Table 1 (elemental P); example fixed reference mean

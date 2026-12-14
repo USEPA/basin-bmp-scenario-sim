@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 def test_tests_do_not_reference_repository_examples() -> None:
+    """Verify tests do not reference repository examples."""
     tests_dir = Path(__file__).resolve().parent
     offenders: list[str] = []
     roots = (tests_dir, tests_dir.parent / "tests_cfg")

@@ -1,0 +1,563 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="2600" viewBox="0 0 1760 2600" role="img" aria-labelledby="title description">
+  <title id="title">BMP simulation framework: software architecture</title>
+  <desc id="description">A labeled architecture map with three panels. A shows one ensemble engine for generated or saved inventories, scientific evaluation, retained SQLite results, summaries, analysis and reporting. B expands evaluator preparation, reusable scientific inputs, fresh annual model state, ordered BMP effects and optional scientific diagnostics; custom models use the same interface. C names shared random streams, contracts, provenance, publication and verification. Node identifiers match the development guide. Arrows show data and calls rather than Python imports.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#245f9c" />
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#087d76" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7551a4" />
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#a65b21" />
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#526579" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1760" height="2600" rx="0" fill="#eef3f8" stroke="none" />
+  <text x="50" y="56" fill="#193149" font-size="37" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="50" dy="0">BMP simulation framework</tspan>
+  </text>
+  <text x="50" y="96" fill="#526579" font-size="23" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="50" dy="0">Software architecture · inventories, scientific evaluations and ensemble analysis</tspan>
+  </text>
+  <text x="1710" y="51" fill="#245f9c" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="end">
+    <tspan x="1710" dy="0">CURRENT IMPLEMENTATION</tspan>
+  </text>
+  <text x="1710" y="80" fill="#526579" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="end">
+    <tspan x="1710" dy="0">Node IDs map to sections in development.md</tspan>
+  </text>
+  <text x="50" y="129" fill="#526579" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="50" dy="0">Arrows: labeled data / calls / returns   •   Dashed box: shared execution coordination   •   Paths: relative to basin_bmp_sim unless stated</tspan>
+  </text>
+  <rect x="35" y="150" width="1690" height="1095" rx="20" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5" />
+  <rect x="35" y="150" width="1690" height="66" rx="20" fill="#245f9c" stroke="none" />
+  <rect x="35" y="184" width="1690" height="32" rx="0" fill="#245f9c" stroke="none" />
+  <text x="60" y="193" fill="white" font-size="27" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="60" dy="0">A  Model-agnostic inventory workflow</tspan>
+  </text>
+  <text x="1690" y="192" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="end">
+    <tspan x="1690" dy="0">One evaluation definition per study</tspan>
+  </text>
+  <polyline points="520,365 655,365" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="520,365 655,365" fill="none" stroke="#245f9c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+  <polyline points="295,270 295,240 1465,240 1465,270" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="295,270 295,240 1465,240 1465,270" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="1105,395 1240,395" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1105,395 1240,395" fill="none" stroke="#245f9c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+  <polyline points="790,490 790,530 220,530 220,625" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="790,490 790,530 220,530 220,625" fill="none" stroke="#245f9c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+  <polyline points="1240,455 1210,455 1210,578 295,578 295,625" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1240,455 1210,455 1210,578 295,578 295,625" fill="none" stroke="#245f9c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+  <polyline points="1240,430 1170,430 1170,700 1105,700" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1240,430 1170,430 1170,700 1105,700" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <polyline points="1360,490 1360,625" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1360,490 1360,625" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="1580,625 1580,490" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1580,625 1580,490" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <polyline points="655,735 520,735" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="655,735 520,735" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <polyline points="520,820 655,820" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="520,820 655,820" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="295,870 295,1015" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="295,870 295,1015" fill="none" stroke="#245f9c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+  <polyline points="520,1100 655,1100" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="520,1100 655,1100" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <rect x="70" y="270" width="450" height="220" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="86" y="285" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="110.5" y="307" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">A1</tspan>
+  </text>
+  <text x="148" y="308" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Inputs and preparation</tspan>
+  </text>
+  <text x="90" y="342" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Study, evaluation and source definitions</tspan>
+    <tspan x="90" dy="25">Physical + scientific input files</tspan>
+    <tspan x="90" dy="25">Verify sources before scientific execution</tspan>
+  </text>
+  <line x1="90" y1="433" x2="500" y2="433" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="453" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">config.*; utils/* (upstream tools)</tspan>
+    <tspan x="90" dy="20">config.study.prepare_study</tspan>
+  </text>
+  <rect x="655" y="270" width="450" height="220" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="671" y="285" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="695.5" y="307" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="695.5" dy="0">A2</tspan>
+  </text>
+  <text x="733" y="308" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="733" dy="0">Physical inventory sources</tspan>
+  </text>
+  <text x="675" y="342" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">Generate: eligibility, design and cost</tspan>
+    <tspan x="675" dy="25">Read: verified saved inventories</tspan>
+    <tspan x="675" dy="25">Keep original IDs, seeds and costs</tspan>
+  </text>
+  <line x1="675" y1="413" x2="1085" y2="413" stroke="#dfe6ee" stroke-width="1" />
+  <text x="675" y="433" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">bmp_generation.strategy.BMPStrategy</tspan>
+    <tspan x="675" dy="20">outputs.inventory_sources</tspan>
+    <tspan x="675" dy="20">domain: inventory / landscape / placement</tspan>
+  </text>
+  <rect x="1240" y="270" width="450" height="220" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="1256" y="285" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="1280.5" y="307" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="1280.5" dy="0">A3</tspan>
+  </text>
+  <text x="1318" y="308" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1318" dy="0">Scientific evaluation</tspan>
+    <tspan x="1318" dy="27">of each inventory</tspan>
+  </text>
+  <text x="1260" y="369" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">Schedule inventory × set × replicate</tspan>
+    <tspan x="1260" dy="25">Inventory copy + seeded scientific RNG</tspan>
+    <tspan x="1260" dy="25">Validate scientific results and diagnostics</tspan>
+  </text>
+  <line x1="1260" y1="433" x2="1670" y2="433" stroke="#dfe6ee" stroke-width="1" />
+  <text x="1260" y="453" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">execution.experiments / evaluation</tspan>
+    <tspan x="1260" dy="20">contracts.evaluation</tspan>
+  </text>
+  <rect x="1240" y="625" width="450" height="245" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="1256" y="640" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="1280.5" y="662" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="1280.5" dy="0">A4</tspan>
+  </text>
+  <text x="1318" y="663" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1318" dy="0">Scientific evaluator</tspan>
+  </text>
+  <text x="1260" y="697" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">factory(parameters, input_files)</tspan>
+    <tspan x="1260" dy="25">evaluator(inventory, rng) → responses</tspan>
+    <tspan x="1260" dy="25">Metric units, locations and time support</tspan>
+    <tspan x="1260" dy="25">Optional impacts + diagnostics</tspan>
+    <tspan x="1260" dy="25">Own scientific state and aggregation</tspan>
+  </text>
+  <line x1="1260" y1="813" x2="1670" y2="813" stroke="#dfe6ee" stroke-width="1" />
+  <text x="1260" y="833" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">Bundled annual OR a custom factory</tspan>
+    <tspan x="1260" dy="20">Panel B expands this boundary</tspan>
+  </text>
+  <rect x="655" y="625" width="450" height="245" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="671" y="640" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="695.5" y="662" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="695.5" dy="0">A5</tspan>
+  </text>
+  <text x="733" y="663" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="733" dy="0">Ensemble summaries</tspan>
+  </text>
+  <text x="675" y="697" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">Validated responses + implementation</tspan>
+    <tspan x="675" dy="25">Summaries updated as runs finish</tspan>
+    <tspan x="675" dy="25">Exact analysis of retained records</tspan>
+  </text>
+  <line x1="675" y1="793" x2="1085" y2="793" stroke="#dfe6ee" stroke-width="1" />
+  <text x="675" y="813" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">analysis.streaming_summary</tspan>
+    <tspan x="675" dy="20">analysis.evaluation_summaries</tspan>
+    <tspan x="675" dy="20">analysis.experiment_analysis</tspan>
+  </text>
+  <rect x="70" y="625" width="450" height="245" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="86" y="640" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="110.5" y="662" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">A6</tspan>
+  </text>
+  <text x="148" y="663" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Results and checkpoints</tspan>
+  </text>
+  <text x="90" y="697" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Scientific results in SQLite</tspan>
+    <tspan x="90" dy="25">Hashes, summaries and run manifests</tspan>
+    <tspan x="90" dy="25">Records + summaries + progress</tspan>
+    <tspan x="90" dy="25">saved together</tspan>
+  </text>
+  <line x1="90" y1="813" x2="500" y2="813" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="833" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">outputs.inventories / stream_store</tspan>
+    <tspan x="90" dy="20">outputs.streaming / studies</tspan>
+  </text>
+  <rect x="70" y="1015" width="450" height="185" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="86" y="1030" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="110.5" y="1052" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">A7</tspan>
+  </text>
+  <text x="148" y="1053" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Analyze saved results</tspan>
+  </text>
+  <text x="90" y="1087" fill="#193149" font-size="18" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Read summaries or retained records</tspan>
+    <tspan x="90" dy="25">Targets, distributions + diagnostic tables</tspan>
+  </text>
+  <line x1="90" y1="1143" x2="500" y2="1143" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="1163" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">execution.analyze_inventory</tspan>
+    <tspan x="90" dy="20">analysis.strategy_comparison / objectives</tspan>
+  </text>
+  <rect x="655" y="1015" width="450" height="185" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />
+  <rect x="671" y="1030" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="695.5" y="1052" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="695.5" dy="0">A8</tspan>
+  </text>
+  <text x="733" y="1053" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="733" dy="0">Figures and report files</tspan>
+  </text>
+  <text x="675" y="1087" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">Decision JSON, figures, report manifest</tspan>
+    <tspan x="675" dy="25">Completed reporting reuses run results</tspan>
+  </text>
+  <line x1="675" y1="1143" x2="1085" y2="1143" stroke="#dfe6ee" stroke-width="1" />
+  <text x="675" y="1163" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">analysis.reporting.inventory_figures</tspan>
+    <tspan x="675" dy="20">outputs.diagnostics / studies</tspan>
+  </text>
+  <rect x="1240" y="1015" width="450" height="185" rx="14" fill="#f6f8fc" stroke="#245f9c" stroke-width="1.5" stroke-dasharray="6 5" />
+  <rect x="1256" y="1030" width="49" height="30" rx="7" fill="#245f9c" stroke="none" />
+  <text x="1280.5" y="1052" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="1280.5" dy="0">A9</tspan>
+  </text>
+  <text x="1318" y="1053" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1318" dy="0">Shared ensemble engine</tspan>
+  </text>
+  <text x="1260" y="1087" fill="#193149" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">execution.study selects the inventory source</tspan>
+    <tspan x="1260" dy="25">Workers, batches, checkpoints and resume</tspan>
+    <tspan x="1260" dy="25">Configurable result and diagnostic detail</tspan>
+    <tspan x="1260" dy="25">Close models before publishing completion</tspan>
+  </text>
+  <rect x="521.7734375" y="324.0" width="130.453125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="587" y="344.0" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="587" dy="0">strategy /</tspan>
+    <tspan x="587" dy="22">saved source</tspan>
+  </text>
+  <rect x="641.5546875" y="225.0" width="456.890625" height="30" rx="5" fill="white" stroke="none" />
+  <text x="870" y="245.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="870" dy="0">evaluation definition · assets · metrics · experiment</tspan>
+  </text>
+  <rect x="1122.5390625" y="364.0" width="98.921875" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1172" y="384.0" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1172" dy="0">physical</tspan>
+    <tspan x="1172" dy="22">inventory</tspan>
+  </text>
+  <rect x="407.265625" y="515.0" width="225.46875" height="30" rx="5" fill="white" stroke="none" />
+  <text x="520" y="535.0" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="520" dy="0">physical records + costs</tspan>
+  </text>
+  <rect x="658.84375" y="563.0" width="252.3125" height="30" rx="5" fill="white" stroke="none" />
+  <text x="785" y="583.0" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="785" dy="0">retained evaluation records</tspan>
+  </text>
+  <rect x="1117.9609375" y="529.0" width="104.078125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1170" y="549.0" fill="#087d76" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1170" dy="0">validated</tspan>
+    <tspan x="1170" dy="22">responses</tspan>
+  </text>
+  <rect x="1310.5390625" y="526.0" width="98.921875" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1360" y="546.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1360" dy="0">inventory</tspan>
+    <tspan x="1360" dy="22">+ RNG</tspan>
+  </text>
+  <rect x="1527.9609375" y="526.0" width="104.078125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1580" y="546.0" fill="#087d76" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1580" dy="0">declared</tspan>
+    <tspan x="1580" dy="22">responses</tspan>
+  </text>
+  <rect x="537.8828125" y="709.0" width="98.234375" height="52" rx="5" fill="white" stroke="none" />
+  <text x="587" y="729.0" fill="#087d76" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="587" dy="0">summary</tspan>
+    <tspan x="587" dy="22">state</tspan>
+  </text>
+  <rect x="546.140625" y="794.0" width="81.71875" height="52" rx="5" fill="white" stroke="none" />
+  <text x="587" y="814.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="587" dy="0">resume</tspan>
+    <tspan x="587" dy="22">state</tspan>
+  </text>
+  <rect x="206.109375" y="919.0" width="177.78125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="295" y="939.0" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="295" dy="0">verified completed</tspan>
+    <tspan x="295" dy="22">runs</tspan>
+  </text>
+  <rect x="542.9609375" y="1074.0" width="88.078125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="587" y="1094.0" fill="#087d76" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="587" dy="0">decision</tspan>
+    <tspan x="587" dy="22">report</tspan>
+  </text>
+  <text x="70" y="1228" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="70" dy="0">Generated and saved inventories use one engine. Retention determines which records remain available for later analysis.</tspan>
+  </text>
+  <rect x="35" y="1270" width="1690" height="800" rx="20" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5" />
+  <rect x="35" y="1270" width="1690" height="66" rx="20" fill="#087d76" stroke="none" />
+  <rect x="35" y="1304" width="1690" height="32" rx="0" fill="#087d76" stroke="none" />
+  <text x="60" y="1313" fill="white" font-size="27" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="60" dy="0">B  Evaluator lifecycle and scientific internals</tspan>
+  </text>
+  <text x="1690" y="1312" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="end">
+    <tspan x="1690" dy="0">Detail of A4; framework invokes the A3 contract</tspan>
+  </text>
+  <polyline points="520,1460 655,1460" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="520,1460 655,1460" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="1105,1460 1240,1460" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1105,1460 1240,1460" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="880,1595 880,1655 295,1655 295,1720" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="880,1595 880,1655 295,1655 295,1720" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="1415,1595 1415,1720" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1415,1595 1415,1720" fill="none" stroke="#7551a4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+  <polyline points="1620,1720 1620,1595" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1620,1720 1620,1595" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <rect x="70" y="1360" width="450" height="235" rx="14" fill="white" stroke="#087d76" stroke-width="1.5" />
+  <rect x="86" y="1375" width="49" height="30" rx="7" fill="#087d76" stroke="none" />
+  <text x="110.5" y="1397" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">B1</tspan>
+  </text>
+  <text x="148" y="1398" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Prepare the evaluator</tspan>
+  </text>
+  <text x="90" y="1432" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Validate parameter values and assets</tspan>
+    <tspan x="90" dy="25">Load reusable scientific input data</tspan>
+    <tspan x="90" dy="25">Return the configured callable</tspan>
+  </text>
+  <line x1="90" y1="1538" x2="500" y2="1538" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="1558" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Bundled: science.annual.evaluator</tspan>
+    <tspan x="90" dy="20">config.annual → PreparedAnnualInputs</tspan>
+  </text>
+  <rect x="655" y="1360" width="450" height="235" rx="14" fill="white" stroke="#087d76" stroke-width="1.5" />
+  <rect x="671" y="1375" width="49" height="30" rx="7" fill="#087d76" stroke="none" />
+  <text x="695.5" y="1397" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="695.5" dy="0">B2</tspan>
+  </text>
+  <text x="733" y="1398" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="733" dy="0">Reusable prepared</tspan>
+    <tspan x="733" dy="27">evaluator</tspan>
+  </text>
+  <text x="675" y="1459" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">One outer parameter set per lifetime</tspan>
+    <tspan x="675" dy="25">One evaluator per set in each worker</tspan>
+    <tspan x="675" dy="25">Repeated calls; optional close() at end</tspan>
+  </text>
+  <line x1="675" y1="1538" x2="1085" y2="1538" stroke="#dfe6ee" stroke-width="1" />
+  <text x="675" y="1558" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">open_evaluator owns the lifetime</tspan>
+    <tspan x="675" dy="20">Optional impacts / diagnostics methods</tspan>
+  </text>
+  <rect x="1240" y="1360" width="450" height="235" rx="14" fill="white" stroke="#087d76" stroke-width="1.5" />
+  <rect x="1256" y="1375" width="49" height="30" rx="7" fill="#087d76" stroke="none" />
+  <text x="1280.5" y="1397" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="1280.5" dy="0">B3</tspan>
+  </text>
+  <text x="1318" y="1398" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1318" dy="0">Fresh annual scientific state</tspan>
+  </text>
+  <text x="1260" y="1432" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">New context + realization for every call</tspan>
+    <tspan x="1260" dy="25">Baseline/current loads; pathway/AFO state</tspan>
+    <tspan x="1260" dy="25">Return paired outlet metrics to A3</tspan>
+    <tspan x="1260" dy="25">Optional tables + ordered outlet states</tspan>
+  </text>
+  <line x1="1260" y1="1538" x2="1670" y2="1538" stroke="#dfe6ee" stroke-width="1" />
+  <text x="1260" y="1558" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="1260" dy="0">AnnualScientificContext</tspan>
+    <tspan x="1260" dy="20">AnnualModelRealization</tspan>
+  </text>
+  <rect x="70" y="1720" width="450" height="255" rx="14" fill="white" stroke="#087d76" stroke-width="1.5" />
+  <rect x="86" y="1735" width="49" height="30" rx="7" fill="#087d76" stroke="none" />
+  <text x="110.5" y="1757" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">B5</tspan>
+  </text>
+  <text x="148" y="1758" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Custom scientific</tspan>
+    <tspan x="148" dy="27">alternative</tspan>
+  </text>
+  <text x="90" y="1819" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">User Python model or external program</tspan>
+    <tspan x="90" dy="25">Own inputs, processes and state</tspan>
+    <tspan x="90" dy="25">Same declared metric contract at A3</tspan>
+    <tspan x="90" dy="25">Independent of bundled annual internals</tspan>
+  </text>
+  <line x1="90" y1="1918" x2="500" y2="1918" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="1938" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Demo: reference_backend.inventory_demo</tspan>
+    <tspan x="90" dy="20">Responses return through A3</tspan>
+  </text>
+  <rect x="655" y="1720" width="1035" height="255" rx="14" fill="white" stroke="#087d76" stroke-width="1.5" />
+  <rect x="671" y="1735" width="49" height="30" rx="7" fill="#087d76" stroke="none" />
+  <text x="695.5" y="1757" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="695.5" dy="0">B4</tspan>
+  </text>
+  <text x="733" y="1758" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="733" dy="0">Formulations and scientific kernels</tspan>
+  </text>
+  <text x="675" y="1791" fill="#193149" font-size="18" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">ScientificMethodPlan selects registered statistical or PLET/RUSLE methods.</tspan>
+  </text>
+  <rect x="675" y="1815" width="315" height="118" rx="9" fill="#eff8f6" stroke="#c7e2dd" />
+  <text x="687" y="1841" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="687" dy="0">Baseline / source loads</tspan>
+  </text>
+  <text x="687" y="1869" fill="#193149" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="687" dy="0">Statistical distributions OR</tspan>
+    <tspan x="687" dy="22">PLET hydrology + RUSLE</tspan>
+    <tspan x="687" dy="22">Optional AFO / manure sources</tspan>
+  </text>
+  <rect x="1015" y="1815" width="315" height="118" rx="9" fill="#eff8f6" stroke="#c7e2dd" />
+  <text x="1027" y="1841" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1027" dy="0">BMP response</tspan>
+  </text>
+  <text x="1027" y="1869" fill="#193149" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1027" dy="0">Existing physical designs</tspan>
+    <tspan x="1027" dy="22">Efficiency / failure draws</tspan>
+    <tspan x="1027" dy="22">Update affected-parcel loads</tspan>
+  </text>
+  <rect x="1355" y="1815" width="315" height="118" rx="9" fill="#eff8f6" stroke="#c7e2dd" />
+  <text x="1367" y="1841" fill="#193149" font-size="19" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1367" dy="0">Accounting / delivery</tspan>
+  </text>
+  <text x="1367" y="1869" fill="#193149" font-size="16" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1367" dy="0">Reconcile signed mass changes</tspan>
+    <tspan x="1367" dy="22">Parcel-to-outlet aggregation</tspan>
+    <tspan x="1367" dy="22">Ordered modeled outlet states</tspan>
+  </text>
+  <polyline points="990,1870 1015,1870" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="990,1870 1015,1870" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <polyline points="1330,1870 1355,1870" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" />
+  <polyline points="1330,1870 1355,1870" fill="none" stroke="#087d76" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+  <text x="675" y="1957" fill="#526579" font-size="16" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="675" dy="0">science.formulations · hydrology · sediment · afo · bmp_response · accounting · routing</tspan>
+  </text>
+  <rect x="544.9296875" y="1445.0" width="84.140625" height="30" rx="5" fill="white" stroke="none" />
+  <text x="587" y="1465.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="587" dy="0">prepare</tspan>
+  </text>
+  <rect x="1128.4375" y="1434.0" width="87.125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1172" y="1454.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1172" dy="0">bundled</tspan>
+    <tspan x="1172" dy="22">call</tspan>
+  </text>
+  <rect x="436.375" y="1640.0" width="307.25" height="30" rx="5" fill="white" stroke="none" />
+  <text x="590" y="1660.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="590" dy="0">custom / external implementation</tspan>
+  </text>
+  <rect x="1334.625" y="1629.0" width="160.75" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1415" y="1649.0" fill="#7551a4" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1415" dy="0">initialize /</tspan>
+    <tspan x="1415" dy="22">apply / complete</tspan>
+  </text>
+  <rect x="1576.609375" y="1629.0" width="86.78125" height="52" rx="5" fill="white" stroke="none" />
+  <text x="1620" y="1649.0" fill="#087d76" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="middle">
+    <tspan x="1620" dy="0">state</tspan>
+    <tspan x="1620" dy="22">updates</tspan>
+  </text>
+  <text x="70" y="2014" fill="#526579" font-size="18" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="70" dy="0">A replicate is another call at a fixed inventory, formulation and outer parameter set. Reuse prepared inputs; reset mutable scientific state.</tspan>
+  </text>
+  <text x="70" y="2042" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="70" dy="0">Formulation comparisons use separate evaluation definitions over retained inventories. The current experiment loop is inventory × parameter set × replicate.</tspan>
+  </text>
+  <rect x="35" y="2100" width="1690" height="400" rx="20" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5" />
+  <rect x="35" y="2100" width="1690" height="66" rx="20" fill="#7551a4" stroke="none" />
+  <rect x="35" y="2134" width="1690" height="32" rx="0" fill="#7551a4" stroke="none" />
+  <text x="60" y="2143" fill="white" font-size="27" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="60" dy="0">C  Shared services and verification</tspan>
+  </text>
+  <text x="1690" y="2142" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="end">
+    <tspan x="1690" dy="0">Used by the common execution engine</tspan>
+  </text>
+  <rect x="70" y="2190" width="390" height="265" rx="14" fill="white" stroke="#7551a4" stroke-width="1.5" />
+  <rect x="86" y="2205" width="49" height="30" rx="7" fill="#7551a4" stroke="none" />
+  <text x="110.5" y="2227" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="110.5" dy="0">C1</tspan>
+  </text>
+  <text x="148" y="2228" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="148" dy="0">Random-stream</tspan>
+    <tspan x="148" dy="27">identity</tspan>
+  </text>
+  <text x="90" y="2289" fill="#193149" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">Generic: split physical / cost streams</tspan>
+    <tspan x="90" dy="25">Outer draws keyed by parameter name</tspan>
+    <tspan x="90" dy="25">Experiment: inventory / set / replicate</tspan>
+    <tspan x="90" dy="25">Annual: named scientific draws</tspan>
+  </text>
+  <line x1="90" y1="2378" x2="440" y2="2378" stroke="#dfe6ee" stroke-width="1" />
+  <text x="90" y="2398" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="90" dy="0">common.random_streams</tspan>
+    <tspan x="90" dy="20">config.experiments</tspan>
+    <tspan x="90" dy="20">science.random_streams</tspan>
+  </text>
+  <rect x="480" y="2190" width="390" height="265" rx="14" fill="white" stroke="#7551a4" stroke-width="1.5" />
+  <rect x="496" y="2205" width="49" height="30" rx="7" fill="#7551a4" stroke="none" />
+  <text x="520.5" y="2227" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="520.5" dy="0">C2</tspan>
+  </text>
+  <text x="558" y="2228" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="558" dy="0">Data and metric</tspan>
+    <tspan x="558" dy="27">contracts</tspan>
+  </text>
+  <text x="500" y="2289" fill="#193149" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="500" dy="0">Practice, landscape and inventory rules</tspan>
+    <tspan x="500" dy="25">Explicit metric units and supports</tspan>
+    <tspan x="500" dy="25">Paired change = scenario − baseline</tspan>
+  </text>
+  <line x1="500" y1="2378" x2="850" y2="2378" stroke="#dfe6ee" stroke-width="1" />
+  <text x="500" y="2398" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="500" dy="0">domain.*; contracts.evaluation</tspan>
+    <tspan x="500" dy="20">config.* input validation</tspan>
+    <tspan x="500" dy="20">config.analysis</tspan>
+  </text>
+  <rect x="890" y="2190" width="390" height="265" rx="14" fill="white" stroke="#7551a4" stroke-width="1.5" />
+  <rect x="906" y="2205" width="49" height="30" rx="7" fill="#7551a4" stroke="none" />
+  <text x="930.5" y="2227" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="930.5" dy="0">C3</tspan>
+  </text>
+  <text x="968" y="2228" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="968" dy="0">Integrity and</tspan>
+    <tspan x="968" dy="27">publication</tspan>
+  </text>
+  <text x="910" y="2289" fill="#193149" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="910" dy="0">Input/output path protection</tspan>
+    <tspan x="910" dy="25">Asset + software identity checks</tspan>
+    <tspan x="910" dy="25">Atomic files; transactional progress</tspan>
+  </text>
+  <line x1="910" y1="2378" x2="1260" y2="2378" stroke="#dfe6ee" stroke-width="1" />
+  <text x="910" y="2398" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="910" dy="0">common.paths / provenance / json_io</tspan>
+    <tspan x="910" dy="20">config.annual.assets</tspan>
+    <tspan x="910" dy="20">outputs.*</tspan>
+  </text>
+  <rect x="1300" y="2190" width="390" height="265" rx="14" fill="white" stroke="#7551a4" stroke-width="1.5" />
+  <rect x="1316" y="2205" width="49" height="30" rx="7" fill="#7551a4" stroke="none" />
+  <text x="1340.5" y="2227" fill="white" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="middle">
+    <tspan x="1340.5" dy="0">C4</tspan>
+  </text>
+  <text x="1378" y="2228" fill="#193149" font-size="22" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="1378" dy="0">Developer verification</tspan>
+  </text>
+  <text x="1320" y="2262" fill="#193149" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="1320" dy="0">Tests, docstrings and package checks</tspan>
+    <tspan x="1320" dy="25">Evaluator acceptance and lifetimes</tspan>
+    <tspan x="1320" dy="25">Serial/spawn; actual platform evidence</tspan>
+  </text>
+  <line x1="1320" y1="2378" x2="1670" y2="2378" stroke="#dfe6ee" stroke-width="1" />
+  <text x="1320" y="2398" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
+    <tspan x="1320" dy="0">tests/; scripts/; tests_cfg/</tspan>
+    <tspan x="1320" dy="20">verification.*</tspan>
+    <tspan x="1320" dy="20">CI dependency-verification workflow</tspan>
+  </text>
+  <text x="70" y="2481" fill="#526579" font-size="17" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="70" dy="0">Verification exercises production paths; it is not a required stage of every study. Reproducibility evidence and empirical scientific validity are distinct.</tspan>
+  </text>
+  <text x="50" y="2540" fill="#193149" font-size="21" font-family="DejaVu Sans, sans-serif" font-weight="700" text-anchor="start">
+    <tspan x="50" dy="0">Reading the map</tspan>
+  </text>
+  <text x="280" y="2540" fill="#526579" font-size="18" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="280" dy="0">A: framework data flow   •   B: evaluator state and scientific detail   •   C: shared safeguards and developer checks</tspan>
+  </text>
+  <text x="50" y="2573" fill="#526579" font-size="18" font-family="DejaVu Sans, sans-serif" font-weight="400" text-anchor="start">
+    <tspan x="50" dy="0">The map names architectural responsibilities and principal interactions. The guide links these labels to their source owners and detailed contracts.</tspan>
+  </text>
+</svg>

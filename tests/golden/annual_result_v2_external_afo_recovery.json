@@ -1,0 +1,422 @@
+{
+  "result_schema_version": 2,
+  "run_type": "ensemble",
+  "backend": "external",
+  "seed_policy": "numpy-seedsequence-spawn-uint64-v1",
+  "base_seed": 1234,
+  "first_scenario_id": 1,
+  "n_scenarios": 2,
+  "index_manifest": {
+    "bmp_cps": [
+      340
+    ],
+    "exchange_schema_version": 2,
+    "outlet_oids": [
+      "O1"
+    ],
+    "parcel_ids": [
+      "P1"
+    ],
+    "pathway_names": [
+      "surface",
+      "subsurface"
+    ],
+    "pollutants": [
+      "TN",
+      "TP",
+      "TSS"
+    ],
+    "schema_version": 1
+  },
+  "statistics": {
+    "bmp_count": {
+      "mean": 1.0,
+      "std_population": 0.0,
+      "min": 1.0,
+      "max": 1.0,
+      "p05": 1.0,
+      "median": 1.0,
+      "p95": 1.0
+    },
+    "total_cost_usd": {
+      "mean": 50.0,
+      "std_population": 0.0,
+      "min": 50.0,
+      "max": 50.0,
+      "p05": 50.0,
+      "median": 50.0,
+      "p95": 50.0
+    },
+    "outlet_removed_mass_kg": {
+      "shape": [
+        3,
+        1
+      ],
+      "mean": [
+        0.003953212038753145,
+        0.003953212038753145,
+        0.003953212038753145
+      ],
+      "std_population": [
+        0.000978219709833133,
+        0.000978219709833133,
+        0.000978219709833133
+      ],
+      "min": [
+        0.002974992328920012,
+        0.002974992328920012,
+        0.002974992328920012
+      ],
+      "max": [
+        0.004931431748586278,
+        0.004931431748586278,
+        0.004931431748586278
+      ],
+      "p05": [
+        0.0030728142999033254,
+        0.0030728142999033254,
+        0.0030728142999033254
+      ],
+      "median": [
+        0.003953212038753145,
+        0.003953212038753145,
+        0.003953212038753145
+      ],
+      "p95": [
+        0.004833609777602965,
+        0.004833609777602965,
+        0.004833609777602965
+      ]
+    },
+    "baseline_load_rate_kg_ha_yr": {
+      "shape": [
+        1,
+        3
+      ],
+      "mean": [
+        5.64280725458534,
+        5.64280725458534,
+        5.64280725458534
+      ],
+      "std_population": [
+        0.1528467121492758,
+        0.1528467121492758,
+        0.1528467121492758
+      ],
+      "min": [
+        5.489960542436064,
+        5.489960542436064,
+        5.489960542436064
+      ],
+      "max": [
+        5.795653966734616,
+        5.795653966734616,
+        5.795653966734616
+      ],
+      "p05": [
+        5.5052452136509915,
+        5.5052452136509915,
+        5.5052452136509915
+      ],
+      "median": [
+        5.64280725458534,
+        5.64280725458534,
+        5.64280725458534
+      ],
+      "p95": [
+        5.780369295519688,
+        5.780369295519688,
+        5.780369295519688
+      ]
+    },
+    "current_load_rate_kg_ha_yr": {
+      "shape": [
+        1,
+        3
+      ],
+      "mean": [
+        5.638854042546587,
+        5.638854042546587,
+        5.638854042546587
+      ],
+      "std_population": [
+        0.15382493185910873,
+        0.15382493185910873,
+        0.15382493185910873
+      ],
+      "min": [
+        5.485029110687478,
+        5.485029110687478,
+        5.485029110687478
+      ],
+      "max": [
+        5.792678974405695,
+        5.792678974405695,
+        5.792678974405695
+      ],
+      "p05": [
+        5.500411603873388,
+        5.500411603873388,
+        5.500411603873388
+      ],
+      "median": [
+        5.638854042546587,
+        5.638854042546587,
+        5.638854042546587
+      ],
+      "p95": [
+        5.777296481219785,
+        5.777296481219785,
+        5.777296481219785
+      ]
+    }
+  },
+  "scenario_summaries": [
+    {
+      "scenario_id": 1,
+      "worker_seed": 4985326416798289662,
+      "bmp_count": 1,
+      "total_cost_usd": 50.0,
+      "outlet_removed_mass_kg": [
+        0.002974992328920012,
+        0.002974992328920012,
+        0.002974992328920012
+      ]
+    },
+    {
+      "scenario_id": 2,
+      "worker_seed": 12340588001632913040,
+      "bmp_count": 1,
+      "total_cost_usd": 50.0,
+      "outlet_removed_mass_kg": [
+        0.004931431748586278,
+        0.004931431748586278,
+        0.004931431748586278
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "result_schema_version": 1,
+      "backend": "external",
+      "scenario_id": 1,
+      "worker_seed": 4985326416798289662,
+      "index_manifest": {
+        "bmp_cps": [
+          340
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        5.795653966734616,
+        5.795653966734616,
+        5.795653966734616
+      ],
+      "current_load_rate_kg_ha_yr": [
+        5.792678974405695,
+        5.792678974405695,
+        5.792678974405695
+      ],
+      "outlet_removed_mass_kg": [
+        0.002974992328920012,
+        0.002974992328920012,
+        0.002974992328920012
+      ],
+      "bmp_responses": [
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 50.0,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 50.0,
+          "outlet_removed_kg": [
+            [
+              0.002974992328920012
+            ],
+            [
+              0.002974992328920012
+            ],
+            [
+              0.002974992328920012
+            ]
+          ],
+          "bmp_record": {
+            "cps": 340,
+            "cost_usd": 50.0,
+            "host_index": 0
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 1,
+        "seed": 4985326416798289662,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 50.0,
+            "recovery_gains": []
+          }
+        ]
+      }
+    },
+    {
+      "result_schema_version": 1,
+      "backend": "external",
+      "scenario_id": 2,
+      "worker_seed": 12340588001632913040,
+      "index_manifest": {
+        "bmp_cps": [
+          340
+        ],
+        "exchange_schema_version": 2,
+        "outlet_oids": [
+          "O1"
+        ],
+        "parcel_ids": [
+          "P1"
+        ],
+        "pathway_names": [
+          "surface",
+          "subsurface"
+        ],
+        "pollutants": [
+          "TN",
+          "TP",
+          "TSS"
+        ],
+        "schema_version": 1
+      },
+      "baseline_load_rate_kg_ha_yr": [
+        5.489960542436064,
+        5.489960542436064,
+        5.489960542436064
+      ],
+      "current_load_rate_kg_ha_yr": [
+        5.485029110687478,
+        5.485029110687478,
+        5.485029110687478
+      ],
+      "outlet_removed_mass_kg": [
+        0.004931431748586278,
+        0.004931431748586278,
+        0.004931431748586278
+      ],
+      "bmp_responses": [
+        {
+          "cps": 340,
+          "host_parcel_index": 0,
+          "cost_usd": 50.0,
+          "bmp_count": 1,
+          "cumulative_cost_usd": 50.0,
+          "outlet_removed_kg": [
+            [
+              0.004931431748586278
+            ],
+            [
+              0.004931431748586278
+            ],
+            [
+              0.004931431748586278
+            ]
+          ],
+          "bmp_record": {
+            "cps": 340,
+            "cost_usd": 50.0,
+            "host_index": 0
+          }
+        }
+      ],
+      "replay_scenario": {
+        "schema_version": 1,
+        "scenario_id": 2,
+        "seed": 12340588001632913040,
+        "parcel_ids_digest": "1ea012f63ce7253d3af8dbb22c0dc71079d087575b56223cac612bf9df0e1d93",
+        "load_generation_mode": "plet_rusle",
+        "placements": [
+          {
+            "parcel_index": 0,
+            "pid": "P1",
+            "cps": 340,
+            "design": {
+              "family": "infield",
+              "metadata": [],
+              "treated": [
+                [
+                  0,
+                  1.0
+                ]
+              ],
+              "cost_quantity_ha": 1.0
+            },
+            "efficiency_by_pollutant": [
+              {
+                "surface": 0.5,
+                "subsurface": 0.0
+              },
+              {
+                "surface": 0.25,
+                "subsurface": 0.1
+              },
+              {
+                "surface": 0.4,
+                "subsurface": 0.0
+              }
+            ],
+            "failed": false,
+            "recovery_effect_scale": 1.0,
+            "cost_usd": 50.0,
+            "recovery_gains": []
+          }
+        ]
+      }
+    }
+  ]
+}

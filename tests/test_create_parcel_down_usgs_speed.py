@@ -14,6 +14,13 @@ from test_create_parcel_down_usgs import study
 
 
 def test_coverage_checks_run_concurrently_and_preserve_resolution_order(monkeypatch):
+    """Verify coverage checks run concurrently and preserve resolution order.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     first = usgs_dem.RESOLUTIONS[0]
     second = usgs_dem.RESOLUTIONS[1]
     monkeypatch.setattr(usgs_dem, 'RESOLUTIONS', (first, second))
@@ -22,6 +29,22 @@ def test_coverage_checks_run_concurrently_and_preserve_resolution_order(monkeypa
     threads = []
 
     def index(layer, geo, *, index_url):
+        """Map fixture coordinates to raster row and column indices.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        object
+            Response supplied by the fixture for this regression.
+        """
         threads.append(threading.get_ident())
         barrier.wait()
         return 1. if layer == first.index_layer and index_url == first.index_url else .3
@@ -35,9 +58,34 @@ def test_coverage_checks_run_concurrently_and_preserve_resolution_order(monkeypa
 
 
 def test_repeat_queries_use_disk_cache_for_exact_same_aoi(monkeypatch, tmp_path):
+    """Verify repeat queries use disk cache for exact same aoi.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     calls = []
 
     def index(layer, geo, *, index_url):
+        """Map fixture coordinates to raster row and column indices.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        object
+            Response supplied by the fixture for this regression.
+        """
         calls.append((layer, index_url))
         return 1. if layer == 4 else 0.
 
@@ -60,17 +108,51 @@ def test_repeat_queries_use_disk_cache_for_exact_same_aoi(monkeypatch, tmp_path)
 
 
 def test_expired_cache_rechecks_and_unknown_service_failures_not_cached(monkeypatch, tmp_path):
+    """Verify expired cache rechecks and unknown service failures not cached.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     calls = []
     now = [500000.]
     monkeypatch.setattr(usgs_dem.time, 'time', lambda: now[0])
 
     def index(layer, geo, *, index_url):
+        """Map fixture coordinates to raster row and column indices.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        float
+            Numeric fixture value used in the expected calculation.
+        """
         calls.append(layer)
         if layer == 4:
             raise usgs_dem.USGSDownloadError('HTTP 500')
         return .5
 
     def catalog(res, geo):
+        """Inject the catalog failure used to exercise download fallback.
+
+        Parameters
+        ----------
+        res : object
+            Resolution or result value accepted by the test double.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        """
         raise usgs_dem.USGSDownloadError('HTTP 503')
 
     monkeypatch.setattr(usgs_dem, '_index_coverage', index)
@@ -88,17 +170,56 @@ def test_expired_cache_rechecks_and_unknown_service_failures_not_cached(monkeypa
 
 
 def test_provisional_coverage_expires_sooner_and_retains_provenance(monkeypatch, tmp_path):
+    """Verify provisional coverage expires sooner and retains provenance.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     now = [500000.]
     monkeypatch.setattr(usgs_dem.time, 'time', lambda: now[0])
     calls = []
 
     def index(layer, geo, *, index_url):
+        """Map fixture coordinates to raster row and column indices.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        float
+            Numeric fixture value used in the expected calculation.
+        """
         calls.append(('index', layer))
         if layer == 4:
             raise usgs_dem.USGSDownloadError('HTTP 500')
         return 0.
 
     def catalog(res, geo):
+        """Simulate the requested DEM catalog or coverage query.
+
+        Parameters
+        ----------
+        res : object
+            Resolution or result value accepted by the test double.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+
+        Returns
+        -------
+        float
+            Numeric fixture value used in the expected calculation.
+        """
         calls.append(('catalog', res.key))
         return 1.
 
@@ -115,6 +236,15 @@ def test_provisional_coverage_expires_sooner_and_retains_provenance(monkeypatch,
 
 
 def test_bad_json_cache_is_ignored_not_treated_as_coverage(monkeypatch, tmp_path):
+    """Verify bad JSON cache is ignored not treated as coverage.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     (tmp_path / 'usgs_availability_cache.json').write_text('{broken')
     seen = []
     monkeypatch.setattr(usgs_dem, '_index_coverage',
@@ -126,8 +256,24 @@ def test_bad_json_cache_is_ignored_not_treated_as_coverage(monkeypatch, tmp_path
 
 
 def test_2_transient_failures_stop_and_use_short_timeout(monkeypatch):
+    """Verify 2 transient failures stop and use short timeout.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     seen = []
     def down(request, *, timeout):
+        """Inject the HTTP failure used to exercise download retry handling.
+
+        Parameters
+        ----------
+        request : pytest.FixtureRequest
+            Pytest request used to resolve configuration or fixture dependencies.
+        timeout : float
+            Timeout in seconds accepted by the patched operation.
+        """
         seen.append(timeout)
         raise urllib.error.HTTPError(request.full_url, 500, 'Internal Server Error', {}, None)
     monkeypatch.setattr(usgs_dem.urllib.request, 'urlopen', down)
@@ -138,6 +284,13 @@ def test_2_transient_failures_stop_and_use_short_timeout(monkeypatch):
 
 
 def test_coverage_cache_has_explicit_refresh_cli_flag(monkeypatch):
+    """Verify coverage cache has explicit refresh CLI flag.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     monkeypatch.setattr('sys.argv', ['create_parcel_down.py', 'parcels.gpkg',
                                    '--refresh-usgs-availability', '--list-usgs-resolutions'])
     args = create_parcel_down.parse_args()
@@ -145,8 +298,35 @@ def test_coverage_cache_has_explicit_refresh_cli_flag(monkeypatch):
 
 
 def test_explicit_resolution_only_queries_selected_layer_and_reuses_cache(monkeypatch, tmp_path, capsys):
+    """Verify explicit resolution only queries selected layer and reuses cache.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    capsys : pytest.CaptureFixture
+        Fixture capturing standard output and standard error.
+    """
     calls = []
     def index(layer, geo, *, index_url):
+        """Map fixture coordinates to raster row and column indices.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        object
+            Response supplied by the fixture for this regression.
+        """
         calls.append(layer)
         return 1. if layer == 4 else 0.
     monkeypatch.setattr(usgs_dem, '_index_coverage', index)
@@ -170,7 +350,23 @@ def test_explicit_resolution_only_queries_selected_layer_and_reuses_cache(monkey
 
 
 def test_explicit_resolution_failures_cannot_be_mistaken_for_missing_coverage(monkeypatch):
+    """Verify explicit resolution failures cannot be mistaken for missing coverage.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     def error(*args, **kwargs):
+        """Accept a error-level message in the test logger.
+
+        Parameters
+        ----------
+        *args : tuple
+            Positional arguments accepted by the fixture or patched callable.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+        """
         raise usgs_dem.USGSDownloadError('503')
     monkeypatch.setattr(usgs_dem, '_index_coverage', error)
     monkeypatch.setattr(usgs_dem, '_catalog_coverage', error)

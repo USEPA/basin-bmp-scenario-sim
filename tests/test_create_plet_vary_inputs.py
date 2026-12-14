@@ -10,11 +10,25 @@ import pandas as pd
 import pytest
 from shapely.geometry import box
 
-from src.input_validation import validate_stats_rows
+from basin_bmp_sim.config.input_distributions import validate_stats_rows
 from utils import create_plet_vary_inputs as utility
 
 
 def _sql(path: Path, statement: str):
+    """Execute a query against the synthetic input GeoPackage.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Filesystem location read or written by the helper.
+    statement : str
+        Statement supplied by the fixture or patched caller.
+
+    Returns
+    -------
+    object
+        Result of the fixture call to ``con.execute(statement).fetchall``.
+    """
     with sqlite3.connect(path) as con:
         return con.execute(statement).fetchall()
 
@@ -22,6 +36,19 @@ def _sql(path: Path, statement: str):
 def _write_input_table(
     package: Path, name: str, key: str, rows: list[dict],
 ) -> None:
+    """Write input table for this regression.
+
+    Parameters
+    ----------
+    package : pathlib.Path
+        Package supplied by the fixture or patched caller.
+    name : str
+        Name used to identify the fixture, table or output in this test.
+    key : str
+        Mapping key or field selected by the test case.
+    rows : list[dict]
+        Rows supplied by the fixture or patched caller.
+    """
     frame = pd.DataFrame(rows)
     frame.insert(0, "id", range(1, len(frame) + 1))
     with sqlite3.connect(package) as con:
@@ -29,6 +56,24 @@ def _write_input_table(
 
 
 def _input_row(key: str, identifier: object, value: object, **extra) -> dict:
+    """Build a fixed input-table row with empty stochastic fields.
+
+    Parameters
+    ----------
+    key : str
+        Mapping key or field selected by the test case.
+    identifier : object
+        Identifier value whose preservation or validation is exercised.
+    value : object
+        Candidate value supplied to the behavior under test.
+    **extra : dict
+        Keyword options used to configure the synthetic input or patched call.
+
+    Returns
+    -------
+    dict
+        Synthetic field values used by the regression.
+    """
     return {
         key: identifier,
         "value": value,
@@ -51,18 +96,38 @@ def _input_row(key: str, identifier: object, value: object, **extra) -> dict:
 
 
 def _write_synthetic_package(path: Path, layer: str, key: str, identifier: object) -> None:
+    """Write synthetic package for this regression.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Filesystem location read or written by the helper.
+    layer : str
+        GeoPackage layer name requested by the reader or writer.
+    key : str
+        Mapping key or field selected by the test case.
+    identifier : object
+        Identifier value whose preservation or validation is exercised.
+    """
     gpd.GeoDataFrame(
         {key: [identifier], "geometry": [box(0, 0, 1, 1)]}, crs="EPSG:5070",
     ).to_file(path, layer=layer, driver="GPKG")
 
 
 def test_synthetic_inputs_are_copied_and_use_valid_distributions(tmp_path: Path) -> None:
+    """Verify synthetic inputs are copied and use valid distributions.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     parcel_source = tmp_path / "parcels_source.gpkg"
     huc_source = tmp_path / "hucs_source.gpkg"
     parcels = tmp_path / "parcels_plet_stochastic.gpkg"
     hucs = tmp_path / "huc12s_plet_stochastic.gpkg"
     _write_synthetic_package(parcel_source, "parcels", "pid", 1)
-    _write_synthetic_package(huc_source, "huc12", "huc12", "123456789001")
+    _write_synthetic_package(huc_source, "hucs", "huc_id", "123456789001")
     _write_input_table(
         parcel_source,
         "input_curve_number",
@@ -93,32 +158,32 @@ def test_synthetic_inputs_are_copied_and_use_valid_distributions(tmp_path: Path)
     _write_input_table(
         huc_source,
         "input_avg_rain_in",
-        "huc12",
-        [_input_row("huc12", "123456789001", 2.0)],
+        "huc_id",
+        [_input_row("huc_id", "123456789001", 2.0)],
     )
     _write_input_table(
         huc_source,
         "input_rusle_r",
-        "huc12",
+        "huc_id",
         [
-            _input_row("huc12", "123456789001", 150.0, land_cover=cover)
+            _input_row("huc_id", "123456789001", 150.0, land_cover=cover)
             for cover in ("cropland", "pastureland", "forest", "user_defined")
         ],
     )
     _write_input_table(
         huc_source,
         "input_surface_concentration",
-        "huc12",
+        "huc_id",
         [
-            _input_row("huc12", "123456789001", 5.0, pollutant="TN"),
-            _input_row("huc12", "123456789001", 0.0, pollutant="TP"),
+            _input_row("huc_id", "123456789001", 5.0, pollutant="TN"),
+            _input_row("huc_id", "123456789001", 0.0, pollutant="TP"),
         ],
     )
     _write_input_table(
         huc_source,
         "input_rusle_p",
-        "huc12",
-        [_input_row("huc12", "123456789001", 1.0, land_cover="cropland")],
+        "huc_id",
+        [_input_row("huc_id", "123456789001", 1.0, land_cover="cropland")],
     )
 
     summary = utility.create_vary_inputs(
@@ -132,12 +197,12 @@ def test_synthetic_inputs_are_copied_and_use_valid_distributions(tmp_path: Path)
     assert summary["huc12s"]["input_avg_rain_in"] == 1
     assert summary["huc12s"]["input_rusle_r"] == 4
 
-    for src, dst, spatial in (
+    for basin_bmp_sim, dst, spatial in (
         (parcel_source, parcels, "parcels"),
-        (huc_source, hucs, "huc12"),
+        (huc_source, hucs, "hucs"),
     ):
-        assert _sql(src, f'SELECT COUNT(*) FROM "{spatial}"') == _sql(dst, f'SELECT COUNT(*) FROM "{spatial}"')
-        with sqlite3.connect(src) as con_src, sqlite3.connect(dst) as con_dst:
+        assert _sql(basin_bmp_sim, f'SELECT COUNT(*) FROM "{spatial}"') == _sql(dst, f'SELECT COUNT(*) FROM "{spatial}"')
+        with sqlite3.connect(basin_bmp_sim) as con_src, sqlite3.connect(dst) as con_dst:
             tables_src = {x[0] for x in con_src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             tables_dst = {x[0] for x in con_dst.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             assert tables_src == tables_dst
@@ -162,13 +227,14 @@ def test_synthetic_inputs_are_copied_and_use_valid_distributions(tmp_path: Path)
     assert _sql(hucs, 'SELECT value FROM input_surface_concentration WHERE pollutant="TP"')[0][0] == 0
     assert _sql(hucs, 'SELECT value FROM input_rusle_p')[0][0] == 1
 
-    groups = _sql(hucs, "SELECT huc12,COUNT(DISTINCT sample_group) FROM input_rusle_r GROUP BY huc12")
+    groups = _sql(hucs, "SELECT huc_id,COUNT(DISTINCT sample_group) FROM input_rusle_r GROUP BY huc_id")
     assert groups == [("123456789001", 1)]
 
     # Distinct outcomes are produced by the actual shared sampler.
-    from src import sampling
+    import basin_bmp_sim.common.sampling as sampling
     import numpy as np
     class SampleCtx:
+        """Test double implementing Sample Ctx."""
         rng = np.random.default_rng(7)
         _piecewise_quantile_sample = sampling._piecewise_quantile_sample
         _trunc_normal = sampling._trunc_normal
@@ -179,19 +245,26 @@ def test_synthetic_inputs_are_copied_and_use_valid_distributions(tmp_path: Path)
 
 
 def test_existing_output_is_not_overwritten_without_flag(tmp_path: Path) -> None:
+    """Verify existing output is not overwritten without flag.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     parcels = tmp_path / "parcels_plet_stochastic.gpkg"
     hucs = tmp_path / "huc12s_plet_stochastic.gpkg"
     parcel_source = tmp_path / "parcels_source.gpkg"
     huc_source = tmp_path / "hucs_source.gpkg"
     _write_synthetic_package(parcel_source, "parcels", "pid", 1)
-    _write_synthetic_package(huc_source, "huc12", "huc12", "123456789001")
+    _write_synthetic_package(huc_source, "hucs", "huc_id", "123456789001")
     _write_input_table(
         parcel_source, "input_curve_number", "land_cover",
         [_input_row("land_cover", "cropland", 90.0, hsg="B")],
     )
     _write_input_table(
-        huc_source, "input_avg_rain_in", "huc12",
-        [_input_row("huc12", "123456789001", 2.0)],
+        huc_source, "input_avg_rain_in", "huc_id",
+        [_input_row("huc_id", "123456789001", 2.0)],
     )
     utility.create_vary_inputs(
         parcel_source, huc_source, parcels, hucs,
@@ -210,11 +283,36 @@ def test_existing_output_is_not_overwritten_without_flag(tmp_path: Path) -> None
 
 
 def test_refuses_to_replace_source(tmp_path: Path) -> None:
+    """Verify refuses to replace source.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     parcel_source = tmp_path / "parcels_source.gpkg"
     huc_source = tmp_path / "hucs_source.gpkg"
     _write_synthetic_package(parcel_source, "parcels", "pid", 1)
-    _write_synthetic_package(huc_source, "huc12", "huc12", "123456789001")
+    _write_synthetic_package(huc_source, "hucs", "huc_id", "123456789001")
     with pytest.raises(ValueError, match="four distinct"):
         utility.create_vary_inputs(
             parcel_source, huc_source, parcel_source, tmp_path / "test.gpkg",
         )
+
+
+def test_legacy_workbook_warning_does_not_change_groundwater_zeros(tmp_path):
+    """Identify the obsolete converter output without inventing concentrations.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated input and output directory.
+    """
+    source = tmp_path / "old.gpkg"
+    _write_input_table(source, "input_subsurface_concentration", "huc_id", [
+        _input_row("huc_id", "123456789001", 0., pollutant="TN",
+                   notes="Zero subsurface concentration; PLET sheet 7a supplies surface only"),
+    ])
+    with sqlite3.connect(source) as connection, pytest.warns(UserWarning, match="Legacy PLET"):
+        assert not utility._populate(connection, "huc12")
+    assert _sql(source, "SELECT value, p50 FROM input_subsurface_concentration") == [(0., None)]

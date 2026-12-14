@@ -18,6 +18,18 @@ def validate_parcel_overlaps(parcels, id_field: str, *, tolerance_m2: float = 0.
 
     Sindex candidate discovery is subquadratic on non-overlapping data. Polygon
     overlaps are tested on projected DEM coordinates (converted to m²).
+
+    Parameters
+    ----------
+    parcels : geopandas.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    id_field : str
+        Column identifying each parcel uniquely.
+    tolerance_m2 : float
+        Maximum permitted polygon-area discrepancy in square metres.
+    linear_units_to_m : float
+        Conversion factor from one projected coordinate unit to metres.
     """
     if tolerance_m2 < 0 or not np.isfinite(tolerance_m2):
         raise ValueError('Overlap tolerance must be finite and nonnegative')
@@ -41,6 +53,21 @@ def validate_dem_coverage(parcels, dem_dataset, valid_mask: np.ndarray,
 
     Complete parcel coverage is required, but tiny/subcell parcels can still
     be unresolved by rasterization; that is a separate resolution diagnostic.
+
+    Parameters
+    ----------
+    parcels : geopandas.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    dem_dataset : object
+        Open rasterio dataset whose data, validity or georeferencing is
+        read.
+    valid_mask : np.ndarray
+        Mask identifying usable DEM cells; True marks valid cells.
+    tolerance_m2 : float
+        Maximum permitted polygon-area discrepancy in square metres.
+    linear_units_to_m : float
+        Conversion factor from one projected coordinate unit to metres.
     """
     if valid_mask.shape != dem_dataset.shape:
         raise ValueError('DEM validity mask does not match raster shape')
@@ -84,10 +111,28 @@ def validate_dem_coverage(parcels, dem_dataset, valid_mask: np.ndarray,
     missing_pixels = 0
     for row, col in np.argwhere(potentially_missing):
         # This also works with rotated or sheared pixel grids.
-        pixel = Polygon((transform * (col, row),
-                         transform * (col + 1, row),
-                         transform * (col + 1, row + 1),
-                         transform * (col, row + 1)))
+        # Direct affine-coefficient evaluation avoids the deprecated Affine
+        # multiplication API while supporting older affine releases without @.
+        def corner(x: int, y: int) -> tuple[float, float]:
+            """Transform one raster-grid corner into projected coordinates.
+
+            Parameters
+            ----------
+            x : int
+                Raster column index or geometry X coordinates.
+            y : int
+                Raster row index or geometry Y coordinates.
+
+            Returns
+            -------
+            tuple of float
+                Projected X and Y coordinates of the raster corner.
+            """
+            return (transform.a * x + transform.b * y + transform.c,
+                    transform.d * x + transform.e * y + transform.f)
+
+        pixel = Polygon((corner(col, row), corner(col + 1, row),
+                         corner(col + 1, row + 1), corner(col, row + 1)))
         cell_overlap = sum(
             parcels.geometry.iloc[int(i)].intersection(pixel).area
             for i in spatial_index.query(pixel, predicate='intersects')

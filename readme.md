@@ -1,185 +1,112 @@
-# BASIN-BMP-SCENARIO-SIMulator
+# Basin BMP Simulation Framework
 
-`basin-bmp-scenario-sim` is a probabilistic, basin-scale best management practice (BMP) scenario simulator for evaluating how uncertainty in pollutant generation, BMP placement, BMP effectiveness, BMP cost, and BMP failure affects basin and outlet pollutant-load outcomes.
+`basin-bmp-sim` is a **model-agnostic framework for uncertainty analysis in watershed best management practice (BMP) planning**. It generates spatially explicit collections of BMPs, evaluates their environmental effects using a selected scientific model, and analyzes the resulting ensembles. It separates **what is implemented** from **how its effects are calculated**, so the same BMP inventories can be evaluated under different model formulations, parameter assumptions and stochastic response replicates.
 
-The model is a Monte Carlo scenario framework for annualized parcel and outlet **loads**. In code and some internal data structures, the evolving parcel-scale quantities updated during BMP application are referred to as **`load_rates`**. In this README, **loads** are treated as the primary scientific and output quantities, while **`load_rates`** refers to the current annualized parcel/pathway pollutant quantities tracked through the scenario engine.
+The framework provides inventory generation, scientific experiment execution, reproducible random sampling, result storage, ensemble analysis and figures. A scientific model supplies the calculations of environmental response through a small Python interface. The repository includes annual statistical and PLET/RUSLE water-quality formulations and an illustrative recharge model; other models can implement the same interface.
 
-The simulator is **not** a continuous hydrologic or water-quality model. It represents annual pollutant generation and BMP effects at the parcel scale and routes those loads to configured outlets.
+## Uncertainty in watershed BMP planning
 
-## Scientific purpose
+Watershed outcomes depend on which BMPs are installed, where they are placed, their designs and their costs. These quantities are often uncertain when planning begins, particularly where implementation depends on voluntary participation. Once installed, the practices may experience different pollutant loads, operating conditions, maintenance and failures. Their effects also depend on drainage connections and the transport of pollutants through the watershed. Incomplete observations, uncertain parameters and alternative representations of those processes add uncertainty to predictions.
 
-The model is intended for watershed planning and uncertainty analysis. It uses Monte Carlo simulation to generate many plausible basin-wide BMP implementation scenarios, propagate uncertain inputs through each scenario, and evaluate the resulting parcel- and outlet-scale pollutant loads, costs, and target attainment.
+The framework is intended to help **make important dimensions of uncertainty explicit, propagate them through scientific calculations, and understand their consequences for BMP planning**. It supports investigation of response distributions, target attainment and the sensitivity of conclusions to implementation and scientific assumptions. The resulting target-attainment fractions describe the configured experiment; their relevance depends on the evidence supporting its inputs and assumptions.
 
-The model is designed to answer questions such as:
+## Ensemble analysis
 
-- How variable are expected pollutant reductions across plausible BMP portfolios?
-- How often does a given implementation strategy meet an outlet load-reduction target?
-- How do uncertainty in baseline pollutant generation and BMP performance affect predicted outcomes?
-- How do implementation limits such as BMP count or cost change the distribution of outcomes?
+The framework distinguishes four elements of an uncertainty experiment:
 
-The simulator is annualized rather than continuous. It does not directly simulate sub-daily hydrology, channel hydraulics, in-stream nutrient transformation, groundwater travel times, sediment storage or remobilization within the channel network, or mechanistic BMP performance through time. Those processes must be represented indirectly through input assumptions, routing factors, or complementary models where needed.
+| Element | Meaning |
+|---|---|
+| **BMP inventory** | One collection of practices with specified locations, physical designs, treatment relationships and costs. An inventory ensemble contains alternative implementations. |
+| **Model formulation** | The equations and process assumptions used to predict an inventory's environmental effects. |
+| **Parameter set** | One set of scientific assumptions for that formulation, including values that can define distributions or failure probabilities. |
+| **Replicate** | Another scientific evaluation with the inventory, formulation and parameter set held fixed. The evaluator draws new values for the stochastic quantities it represents. |
 
-## Two load-generation modes
+For each formulation, selected inventories are evaluated across parameter sets and their replicate sets. For example, 12 inventories evaluated with three parameter sets and four replicates yield **144 scientific evaluations**, while still representing only 12 physical implementations. Physical cost summaries and implementation frequencies count each inventory once. Response summaries describe the scientific evaluations and their conditional variation; cost-per-benefit summaries use evaluations with known costs and positive benefit.
 
-The model provides two alternative ways to establish baseline parcel pollutant loads.
+Ensemble analysis includes environmental response distributions, changes from paired baselines, costs, target attainment, conditional summaries and a descriptive variance partition. Reusing the same inventories under different formulations helps examine whether conclusions depend on the scientific representation. An observed, planned or optimized inventory can also be evaluated as a fixed benchmark. Each study currently uses one scientific evaluation definition; formulation comparisons use separate evaluations of shared inventories.
 
-| Feature | Default statistical mode | `plet_rusle` mode |
-|---|---|---|
-| Baseline pollutant generation | User supplies parcel pollutant load-rate values/distributions | Model calculates loads from PLET-style hydrology, concentrations, and optional RUSLE |
-| Statistical parcel input | `input_pollutant_load_rate` table in `parcels.gpkg` | Not used |
-| Pollutant pathways | User-defined | Fixed to `surface` and `subsurface` |
-| Runoff and infiltration modeled | No | Yes |
-| Curve Number | Not used | Required user input by land-cover × HSG pairing |
-| Infiltration fraction | Not used | Required user input by land-cover × HSG pairing |
-| Sediment/TSS | User-supplied parcel pollutant input | RUSLE when complete RUSLE inputs are supplied, otherwise concentration-based TSS may be used |
-| BMP efficiency coverage | Required for every active pathway | `surface` required; missing correctly labeled `subsurface` defaults to 0 with logging |
+Two figures in the [uncertainty analysis and experimental design guide](docs/uncertainty_analysis.md) illustrate the approach:
 
-The default statistical mode is appropriate when parcel pollutant quantities are already available from monitoring, another model, literature, calibration, or expert judgment. The `plet_rusle` mode is appropriate when baseline loads should be generated internally from PLET-style runoff and infiltration calculations and, optionally, RUSLE sediment generation.
+- **[Framework summary](docs/uncertainty_analysis.md#framework-summary-figure).** Hypothetical implementation strategies produce inventories with different practice mixes and locations. Each inventory is evaluated with multiple formulations, their own parameter sets and nested replicate sets.
+- **[Ensemble analysis](docs/uncertainty_analysis.md#ensemble-analysis-figure).** Illustrative costs, pollutant reductions, conditional replicate distributions and budget–target relationships show what the resulting ensembles can reveal.
 
-## Core terminology
-
-### Concentration
-
-Concentration is pollutant mass per unit water volume, for example `mg/L`. Concentrations are used explicitly by `plet_rusle` to calculate runoff-derived and infiltration-derived nutrient loads.
-
-### Load
-
-A load is pollutant mass over the modeled annual period. Parcel and outlet outcomes are reported as loads. BMP application updates parcel/pathway quantities over time, and later BMPs operate on the remaining load after earlier BMPs.
-
-### `load_rates`
-
-Some code paths and internal representations use `load_rates` for the current annualized parcel/pathway pollutant quantities being updated during scenario execution. In user-facing scientific terms, these are the evolving parcel/pathway pollutant quantities that drive parcel and outlet load accounting.
-
-### Pathway
-
-A pathway partitions a parcel pollutant quantity into components that may respond differently to BMPs.
-
-In **statistical mode**, pathway labels are user-defined bookkeeping categories and may represent concepts such as surface runoff, shallow subsurface flow, tile drainage, groundwater, or another user-defined transport category.
-
-In **`plet_rusle` mode**, pathway meanings are fixed:
-
-- `surface` — runoff-derived load plus sediment-associated pollutant load where applicable
-- `subsurface` — infiltration/groundwater-derived non-TSS load
-
-Earlier shallow and deep subsurface splits are **not** part of the production `plet_rusle` pathway representation. Compatibility diagnostic fields may still appear in some outputs for older callers or tests and should not be interpreted as additional production pathways.
-
-## Standardized uncertain-input format
-
-Numeric inputs use a common value/distribution convention. Depending on the table, an input may be specified as:
-
-- a fixed `value`
-- `mean` + `sd`, optionally with `min`/`max` bounds
-- the legacy `min` + `mean` + `max` form
-- `min` + `max` for a uniform distribution
-- `min` + percentile columns such as `p05`, `p50`, `p95` + `max`
-
-Parcel-indexed inputs may use `pid IS NULL` as a default and provide parcel-specific integer-PID overrides. This can greatly reduce duplication when many parcels share assumptions.
+Both bundled water-quality formulations can use fixed or stochastic scientific inputs. Neither formulation inherently assigns uncertainty only to parameters or only to replicates. The experiment defines what varies at each level; the guide explains that distinction and the interpretation of the resulting statistics.
 
 ## Quick start
 
-A model run requires common spatial and routing inputs, pollutant and BMP definitions, a BMP-efficiency table, a load-generation configuration, and at least one scenario stopping condition.
+### Install
 
-Example command:
+Activate a Python 3.10 or later environment and run this command from the repository root.
 
-    python run_model.py config.yaml
+```bash
+python -m pip install -e .
+```
 
-Both modes use consolidated parcel and outlet GeoPackages:
+This installs all six commands and the Python dependencies for both annual models, inventory generation, GIS and workbook preparation, analysis, figures, benchmarking and tests. The editable install picks up source changes in this checkout. Rerun the command when dependencies change.
 
-    domain: ../domain/domain.gpkg
-    parcels: ../parcels/parcels.gpkg
-    outlets: ../outlets/outlets.gpkg
+Two input preparation tasks use external programs. [Parcel routing](docs/bundled_models/create_parcel_down.md) may download WhiteboxTools on first use. [PLET input preparation](docs/bundled_models/model_overview.md) needs GDAL’s `ogrinfo` only to rename a layer to `parcels`. The bundled studies already include their inputs.
 
-    pollutants: [TN, TP, TSS]
-    cps: [340, 329, 590]
+### Run a study
 
-    bmp_efficiency: ../bmps/bmp_efficiency.csv
+Run the small East Fork study in a fresh output directory and report its results.
 
-    n_scenarios: 1000
-    bmp_limit_n: 200
+```bash
+basin-bmp-run examples/east_fork/statistical/deterministic/study.yaml outputs/east_fork_smoke
+basin-bmp-report outputs/east_fork_smoke
+```
 
-In statistical mode, parcel loads come from `input_pollutant_load_rate` in the parcel package or inherited HUC/domain inputs. PLET/RUSLE mode is enabled explicitly:
+The study evaluates three physical inventories for each of two implementation strategies. The run command performs the scientific calculations and saves their results. The report command analyzes those completed results and creates figures. Open `outputs/east_fork_smoke/report/decision_report.json` for numerical summaries and `outputs/east_fork_smoke/report/figures/plot_index.json` for the figure list.
 
-    load_generation:
-      mode: plet_rusle
+East Fork exports and targets cover the modeled parcel sources (38.03% of the domain) and illustrative animal operations. See the [source balance and delivery assumptions](examples/east_fork/delivery.md).
 
-Model variables come from dedicated `input_*` tables. Curve number and infiltration fraction are user-owned tables (`input_curve_number` and `input_infiltration_fraction`), and surface/subsurface concentrations are stored separately. In either load mode, parameters can also come from the domain GeoPackage or an optional HUC GeoPackage:
+This example uses `summary` retention. Before a new run, choose `compact` to preserve individual responses for later target or budget questions, or `detailed` to also preserve every evaluated inventory for another scientific evaluation. See the [retention choices](docs/study_execution.md#source-execution-and-retention) before running a larger experiment. To create another report of a completed study with the same settings, use `basin-bmp-report STUDY_DIR --output-dir NEW_REPORT_DIR` with a new report directory.
 
-    huc_parameters: ../hucs/huc12s_plet_deterministic.gpkg
+The example's input files have distinct roles:
 
-### Parcel, HUC, and domain parameters
+| Input | What the user specifies |
+|---|---|
+| `study.yaml` | The named inventory ensembles to compare, shared scientific evaluation, execution settings and requested analyses. |
+| Strategy YAML | Eligible BMP types and sites, selection weights, designs, costs, inventory count and stopping conditions. A study can also reference previously saved inventories. |
+| `evaluation.yaml` | The model to call, its scientific inputs, reported quantities and units, parameter sets, replicates and targets. |
+| `formulation.yaml` | The bundled annual model's equations, process options and input datasets. Other scientific models can use their own input formats. |
 
-Parameters resolve independently with precedence **parcel-specific row > assigned-HUC row > domain row > NULL-pid parcel default**. All scopes use the same table names and fixed/distribution columns. The domain package represents one run-wide domain. A selected HUC package contains one HUC level (2 through 16 digits, even lengths), with a spatial `hucs` layer keyed by text `huc_id`. Existing `huc12` packages remain supported; `plet_forcing` is a deprecated alias for `huc_parameters`. Inherited distributions share one draw per source row per scenario. See the [input reference](docs/input_output_reference.md#huc-and-domain-parameter-geopackages) for schemas and assignment rules.
+See the [configuration guide](docs/study_execution.md#configuration-roles) for how these files connect. The [East Fork tutorial](examples/east_fork/readme.md) includes four water-quality configurations and a larger 3,000-evaluation experiment. The [independent tutorial](examples/independent/readme.md) uses a two-parcel recharge example and compares fixed deterministic, parameter-perturbed deterministic and stochastic responses on the same saved inventories.
 
-See the docs below for complete examples and mode-specific requirements.
+## Framework guides
 
-## Documentation
+Start with the [architecture walkthrough](docs/development.md) for an explanation of the main software components and their interactions. For a new analysis, define the physical inventories, select a scientific evaluator, then choose execution, retention and analysis settings. An **evaluator** is the callable model implementation that accepts an inventory and returns environmental quantities with declared units, locations and time periods.
 
-- [Model concepts and scientific formulation](docs/model_overview.md) — loads, pathways, Monte Carlo structure, and outlet routing
-- [Configuration reference](docs/configuration.md) — common YAML settings and complete examples for both modes
-- [Statistical load-generation mode](docs/statistical_mode.md) — direct parcel load-rate inputs, arbitrary pathways, aggregate pathway splitting, and coverage rules
-- [PLET/RUSLE load-generation mode](docs/plet_rusle_mode.md) — required land-cover/HSG hydrology inputs, runoff, infiltration, groundwater loads, RUSLE, and two-pathway BMP treatment
-- [BMP simulation](docs/bmp_simulation.md) — BMP selection, efficiencies, treatment fractions, failure, signed effects, and serial stacking
-- [Input and output reference](docs/input_output_reference.md) — input file roles, output files, and interpretation
-- [Reproducibility, testing, and limitations](docs/reproducibility_validation.md) — seeds, parallel execution, validation expectations, assumptions, and appropriate interpretation
+One ensemble execution engine handles generated and saved inventories. A study's `execution` settings choose worker count, batch size and retained detail. Keeping full inventories permits further scientific evaluations without regenerating placements, designs or costs. Keeping a complete set of individual response records permits later analyses of different targets or budgets without rerunning the model: select `analysis_mode: records` in a new analysis YAML that points to the completed results. Set it under `study.analysis` before execution when the initial report should use records. Completed study configuration remains part of the saved run record. The default summary analysis of a database run uses its saved statistics and original decision settings. See [running and reusing studies](docs/study_execution.md) and [analysis of completed results](docs/ensemble_analysis.md#analyze-completed-runs) for the required retention and configuration.
 
-## Required inputs at a glance
+Completed-result readers verify the saved run's metadata and files without preparing a scientific model or reopening the original GIS and scientific datasets. Reading selected records for inspection does not imply that a complete ensemble was retained; full-ensemble record analysis checks that coverage explicitly.
 
-Inputs shared by both modes generally include:
+The following directory describes every framework guide in `docs/`.
 
-- watershed/domain geometry
-- one consolidated parcel GeoPackage containing parcel geometry, parcel-to-outlet relationships, and mode-specific parcel tables
-- one consolidated outlet GeoPackage containing outlet geometry and optional outlet statistics
-- modeled pollutants
-- configured BMP or conservation-practice CPS codes
-- BMP-efficiency statistics
-- number of Monte Carlo scenarios
-- a BMP-count limit, cost limit, or both
+| Guide | Scope |
+|---|---|
+| [Uncertainty analysis and experimental design](docs/uncertainty_analysis.md) | Uncertainty dimensions, both conceptual figures, formulation-specific parameter sets, replicates, controlled experiments, sampling scopes and variance interpretation. |
+| [Inventory generation and GIS inputs](docs/standalone_generation.md) | Strategy settings, eligibility, relative selection weights, designs, costs and stopping rules; parcels, sub-parcel sites, connectivity, inventory records and GIS exports. |
+| [Model integration and inventory evaluation](docs/model_integration.md) | How a model becomes an evaluator: preparation, scientific inputs and response declarations, paired baselines, reuse of prepared inputs, externally specified inventories, individual BMP impacts and optional scientific diagnostics. |
+| [Study execution and run integrity](docs/study_execution.md) | How to connect input files, generate or reuse inventories, run and report a study, choose retained results, and recover interrupted work. |
+| [Ensemble analysis and graphical reporting](docs/ensemble_analysis.md) | Response summaries, implementation frequencies, target and budget attainment, cost effectiveness, strategy comparisons, plot families, actual/attributed trajectories and scientific diagnostic exports. |
+| [Framework architecture and development](docs/development.md) | Labeled architecture figure, a step-by-step explanation of data and calculations, source organization, extension points, contributor tests, packaging and reproducibility checks. |
 
-Load-generation-specific inputs differ substantially between the two modes. See [Configuration reference](docs/configuration.md).
+## Bundled annual water-quality models
 
-## Outputs
+The two bundled formulations estimate annual pollutant loads from parcels and at watershed outlets. They share BMP response and delivery calculations but use different representations of baseline loads.
 
-The model writes scenario-level and aggregated results to the configured `outputs` directory. Current canonical outputs include per-BMP records, per-parcel results, scenario metrics, outlet trajectories, logs, plots, and, when `plet_rusle` is used, load-generation diagnostic records.
+- **Statistical formulation:** uses supplied pollutant export rates or their distributions, BMP efficiency assumptions and parcel-to-outlet delivery coefficients.
+- **PLET/RUSLE formulation:** uses annual runoff and infiltration calculations based on the Pollutant Load Estimation Tool (PLET), pollutant concentrations and applicable Revised Universal Soil Loss Equation (RUSLE) erosion calculations.
 
-See [Input and output reference](docs/input_output_reference.md) for details.
+These implementations demonstrate how the framework can support different scientific representations. Application-specific input preparation and scientific evaluation are needed for their use in a watershed. Their supported parameter settings, stochastic inputs and limitations are documented below. Both run through the same fixed-inventory evaluator. Optional scientific diagnostics retain detailed tables and the actual sequence of modeled BMP effects. Set `diagnostics: true` in the evaluation definition and keep detailed records to inspect parcel loads, BMP effects and animal/manure accounting through the same result-analysis tools. The [East Fork diagnostic walkthrough](examples/east_fork/readme.md#inspect-scientific-tables-and-actual-ordered-effects) gives a small runnable example.
 
-## Reproducibility
+| Guide | Scope |
+|---|---|
+| [Annual model formulations](docs/bundled_models/model_overview.md) | Statistical and PLET/RUSLE equations, load generation, runoff, erosion, pathways, delivery and preparation of scientific inputs. |
+| [BMP processes](docs/bundled_models/bmp_simulation.md) | Treatment fractions, efficiency and failure, sequential treatment of remaining loads, wetlands and grassed waterways. |
+| [Configuration and input/output reference](docs/bundled_models/input_output_reference.md) | Formulation YAML, GeoPackage/CSV schemas, units, fixed and stochastic inputs, inheritance and output fields. |
+| [Animal feeding operations](docs/bundled_models/animal_feeding_operations.md) | Concentration-increment and mass-based manure calculations, feedlots, receiving-field selection, source-targeted recovery, costs, input tables and illustrative datasets. |
+| [Annual evaluation and diagnostics](docs/bundled_models/annual_execution.md) | Fixed-inventory scientific evaluation, ordered BMP effects, detailed diagnostics, random streams, input checks and scientific validation needs. |
+| [Parcel connectivity preparation](docs/bundled_models/create_parcel_down.md) | Preparing immediate downstream relationships from a digital elevation model and checking the resulting parcel network. |
 
-Set `random_seed` in the YAML configuration or use the CLI `--seed` option. The base seed is used to spawn scenario-specific child seeds so a run can be reproduced when the same code, inputs, configuration, and seed are used.
-
-For reproducible scientific analyses, archive or record:
-
-- the repository commit or release
-- the configuration YAML
-- all input data files, including the parcel GeoPackage
-- the random seed
-- the Python environment and dependency versions
-- the generated logs
-- the canonical outputs
-
-## Scientific scope and limitations
-
-The model is a scenario and uncertainty framework, not a substitute for a calibrated process-based watershed model where detailed temporal hydrology, water-quality transformation, or in-stream processes are required. Results depend on the validity of the supplied probability distributions, pathway definitions, BMP efficiencies, routing assumptions, and, in `plet_rusle` mode, the PLET/RUSLE parameterization, including the user-supplied Curve Number and infiltration-fraction assumptions.
-
-BMP efficiencies are applied serially to the current remaining load. Parcel-to-outlet routing may use optional dedicated delivery-ratio `input_*` tables keyed by parcel and outlet, but the simulator does not independently resolve all physical fate and transport processes between a parcel and an outlet.
-
-When both BMP-count and cost limits are configured, the scenario uses an OR stopping rule: no additional BMPs are added once either limit has been reached or exceeded.
-
-Model outputs should therefore be interpreted as conditional on the selected model structure and input assumptions.
-
-## Citation
-
-When using the model in scientific or technical work, identify the repository and the exact version, release, or Git commit used for the analysis.
-
-## Animal feeding operations and manure application (optional)
-
-In `plet_rusle` mode, set `animal_operations: path/to/afo.gpkg` to add PLET-style
-feedlot runoff and explicit or sampled manure-receiving parcels. Feedlot-only
-BMP codes are identified with `feedlot_bmp_cps`. Input tables, selection
-semantics, examples, and limitations are described in
-[docs/animal_feeding_operations.md](docs/animal_feeding_operations.md).
-
-
-Optional mass-based manure production, allocation and annual TN/TP surface
-export is available in both PLET/RUSLE and statistical modes. See
-[docs/afo_mass_based.md](docs/afo_mass_based.md) for a reproducible example.
+For a reproducible analysis, preserve the inventory sources, scientific inputs, seeds, saved run metadata, software environment and repository revision. [Contributing](contributing.md) · [License](license.md)

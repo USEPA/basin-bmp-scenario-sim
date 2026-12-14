@@ -1,0 +1,355 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 776" width="1240" height="776" role="img" aria-labelledby="title desc">
+<title id="title">BMP simulation framework overview</title>
+<desc id="desc">The framework overview shows a hypothetical watershed experiment for two best management practice (BMP) strategies. Each strategy generates three inventories. Each of the six inventories is evaluated with both model formulations. The statistical load model uses two parameter sets with four stochastic replicates each. PLET/RUSLE uses four parameter sets with two replicates each. This gives sixteen evaluations per inventory, forty-eight per strategy and ninety-six overall. Within each formulation, the parameter sets are reused across inventories. Response replicates keep the inventory, formulation and parameter set fixed while resampling conditional variation in loading or BMP performance.</desc>
+<style>text {font-family:'DejaVu Sans',Arial,sans-serif} .wire {fill:none;stroke-linecap:round;stroke-linejoin:round;} </style>
+
+<defs xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <!-- Common basin and headwaters. Interventions keep the same graphic vocabulary at every scale. -->
+  <g id="sk-basin">
+    <path d="M2.3 16.9 5.5 10.6 12 8.5 15.8 4.6 23.1 5.3 29.6 2.8 36.1 5.4 43.3 5.2 47 9.7 53.4 13.6 51 20.5 45.5 23 42.1 27.9 35.5 31.5 28.5 28.8 22.3 29.4 17.9 25.6 10.3 25 6.1 21.6Z" fill="#f7f6ec" stroke="#929c8d" stroke-width="1.05" stroke-linejoin="round"/>
+    <g fill="none" stroke="#81a8b6" stroke-width="0.95" stroke-linecap="round">
+      <path d="M16 8.1C16.3 12 20 12.3 21.7 15.2S26.5 19.5 29 20.7Q33.7 22.5 34.4 25.6L35.6 30.2"/>
+      <path d="M8.1 15.8Q14.7 14.4 19.5 17.1L25.2 18.8M29.8 6.5Q26.2 10.1 28.4 13.2T29.4 21M43.7 9.7Q46.1 14.3 42.5 17.5T36.1 21.2L32.4 22.8"/>
+    </g>
+  </g>
+  <!-- Each legend/symbol group is centered on the origin and approximately 18 px wide. -->
+  <g id="leg-crop" stroke-linejoin="round">
+    <path d="M-8.5 -4.1 5.9 -6.1 8.4 3.8 -5.9 6.1Z" fill="#e2bd67" stroke="#775b23" stroke-width="1.1"/>
+    <path d="M-4.9 -3 -2.7 3.8M-1.2 -3.6 1 3.1M2.5 -4.2 4.6 2.5" fill="none" stroke="#886526" stroke-width="0.95" stroke-linecap="round"/>
+  </g>
+  <g id="leg-wet">
+    <path d="M-8.6 2Q-9 -1.9 -5.9 -3.6 -3.3 -5.1 -0.8 -3.9 1 -3.1 3.3 -4.2 6.4 -5.8 8 -3.1 9.5 -0.4 7.2 2.2 4.1 5.8 .1 5.4 -2.1 5.4 -4.7 4.7 -7.7 4.7 -8.6 2Z" fill="#65a6bb" stroke="#2b677e" stroke-width="1.2"/>
+    <path d="M-4.9 1.4Q-3.6 .4 -1.9 1.3T1.1 1.5" stroke="#e3f4f5" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+  </g>
+  <g id="leg-water" fill="none" stroke-linecap="round">
+    <path d="M-7.7 4.4C-6.6 .4 -4.5 -2.2 -1.1 -1.2S4 1.4 7.7 -4.2" stroke="#32674d" stroke-width="5.0"/>
+    <path d="M-7.7 4.4C-6.6 .4 -4.5 -2.2 -1.1 -1.2S4 1.4 7.7 -4.2" stroke="#94bb78" stroke-width="2.8"/>
+  </g>
+
+  <g id="map-s1-1">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-crop" transform="translate(13.3 13.2) rotate(-9) scale(.69)"/>
+    <use xlink:href="#leg-crop" transform="translate(38 20.9) rotate(11) scale(.65)"/>
+  </g>
+  <g id="map-s1-2">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-crop" transform="translate(25.2 9.3) rotate(15) scale(.64)"/>
+    <use xlink:href="#leg-crop" transform="translate(15.1 20.9) rotate(-5) scale(.80)"/>
+    <use xlink:href="#leg-crop" transform="translate(44.4 13.4) rotate(-15) scale(.60)"/>
+  </g>
+  <g id="map-s1-3">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-crop" transform="translate(32.6 11.4) rotate(7) scale(.89)"/>
+    <use xlink:href="#leg-crop" transform="translate(27 23.8) rotate(-8) scale(.65)"/>
+  </g>
+  <g id="map-s2-1">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-crop" transform="translate(15.3 11.8) rotate(-9) scale(.66)"/>
+    <use xlink:href="#leg-water" transform="translate(36.5 18.6) rotate(-15) scale(.76)"/>
+    <use xlink:href="#leg-wet" transform="translate(23 23.4) rotate(-12) scale(.70)"/>
+  </g>
+  <g id="map-s2-2">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-water" transform="translate(17.3 17.4) rotate(30) scale(.91)"/>
+    <use xlink:href="#leg-wet" transform="translate(38.5 11.5) rotate(7) scale(.79)"/>
+  </g>
+  <g id="map-s2-3">
+    <use xlink:href="#sk-basin"/>
+    <use xlink:href="#leg-crop" transform="translate(13.4 18.3) rotate(-16) scale(.66)"/>
+    <use xlink:href="#leg-wet" transform="translate(28.9 9.4) rotate(4) scale(.60)"/>
+    <use xlink:href="#leg-water" transform="translate(38.2 22.6) rotate(-14) scale(.85)"/>
+  </g>
+</defs>
+
+<rect x="0" y="0" width="1240" height="776" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="34" y="51" font-size="35" font-weight="700" fill="#17353b" text-anchor="start" >BMP simulation framework overview</text>
+<text x="35" y="81" font-size="18" font-weight="400" fill="#50696b" text-anchor="start" >Hypothetical watershed. Both formulations evaluate the same six BMP inventories.</text>
+<rect x="34" y="98" width="1172" height="111" rx="9" fill="#f3f6f3" stroke="#d8e2da" stroke-width="1"/>
+<text x="113" y="128" font-size="27" font-weight="700" fill="#17353b" text-anchor="middle" >2</text>
+<text x="113" y="181" font-size="14.5" font-weight="600" fill="#324c50" text-anchor="middle" >management</text>
+<text x="113" y="199" font-size="14" font-weight="450" fill="#324c50" text-anchor="middle" >strategies</text>
+<text x="310" y="128" font-size="27" font-weight="700" fill="#17353b" text-anchor="middle" >3</text>
+<text x="310" y="181" font-size="14.5" font-weight="600" fill="#324c50" text-anchor="middle" >BMP inventories</text>
+<text x="310" y="199" font-size="14" font-weight="450" fill="#324c50" text-anchor="middle" >per strategy</text>
+<text x="1121" y="128" font-size="27" font-weight="700" fill="#17353b" text-anchor="middle" >96</text>
+<text x="1121" y="181" font-size="14.5" font-weight="600" fill="#324c50" text-anchor="middle" >model</text>
+<text x="1121" y="199" font-size="14" font-weight="450" fill="#324c50" text-anchor="middle" >evaluations</text>
+<text x="208" y="158" font-size="23" font-weight="400" fill="#57706f" text-anchor="middle" >×</text>
+<text x="410" y="158" font-size="23" font-weight="400" fill="#57706f" text-anchor="middle" >×</text>
+<text x="722" y="158" font-size="23" font-weight="400" fill="#57706f" text-anchor="middle" >+</text>
+<text x="1016" y="158" font-size="23" font-weight="400" fill="#57706f" text-anchor="middle" >=</text>
+<path class="wire" d="M96 142 h12" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="92" cy="142" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<path class="wire" d="M96 147 h9" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="92" cy="147" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<path class="wire" d="M96 152 h11" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="92" cy="152" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<path class="wire" d="M123 142 h12" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="119" cy="142" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<path class="wire" d="M123 147 h9" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="119" cy="147" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<path class="wire" d="M123 152 h11" stroke="#718a81" stroke-width="1.4"/>
+<circle cx="119" cy="152" r="1.1" fill="#718a81" stroke="none" stroke-width="1"/>
+<use xlink:href="#map-s2-1" transform="translate(268 137) scale(0.49)"/>
+<use xlink:href="#map-s2-2" transform="translate(297 137) scale(0.49)"/>
+<use xlink:href="#map-s2-3" transform="translate(326 137) scale(0.49)"/>
+<path class="wire" d="M477 115 H465 V193 H477 M955 115 H967 V193 H955" stroke="#6d8282" stroke-width="2.0"/>
+<text x="584" y="128" font-size="15" font-weight="700" fill="#176957" text-anchor="middle" >Statistical</text>
+<text x="584" y="162" font-size="27" font-weight="700" fill="#17353b" text-anchor="middle" >2 × 4</text>
+<text x="584" y="188" font-size="14" font-weight="450" fill="#324c50" text-anchor="middle" >sets × replicates</text>
+<text x="853" y="128" font-size="15" font-weight="700" fill="#445f89" text-anchor="middle" >PLET/RUSLE</text>
+<text x="853" y="162" font-size="27" font-weight="700" fill="#17353b" text-anchor="middle" >4 × 2</text>
+<text x="853" y="188" font-size="14" font-weight="450" fill="#324c50" text-anchor="middle" >sets × replicates</text>
+<rect x="1105" y="150" width="5" height="6" rx="1" fill="#688780" stroke="none" stroke-width="1"/>
+<rect x="1112" y="145" width="5" height="11" rx="1" fill="#688780" stroke="none" stroke-width="1"/>
+<rect x="1119" y="139" width="5" height="17" rx="1" fill="#688780" stroke="none" stroke-width="1"/>
+<rect x="1126" y="143" width="5" height="13" rx="1" fill="#688780" stroke="none" stroke-width="1"/>
+<rect x="1133" y="151" width="5" height="5" rx="1" fill="#688780" stroke="none" stroke-width="1"/>
+<text x="35" y="240" font-size="17.5" font-weight="700" fill="#17353b" text-anchor="start" >Strategy</text>
+<text x="35" y="261" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >Which practices</text>
+<text x="35" y="278" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >are eligible?</text>
+<text x="248" y="240" font-size="17.5" font-weight="700" fill="#17353b" text-anchor="start" >Inventory ensemble</text>
+<text x="248" y="261" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >What gets installed</text>
+<text x="248" y="278" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >and where?</text>
+<text x="534" y="240" font-size="17.5" font-weight="700" fill="#17353b" text-anchor="start" >Model formulations</text>
+<text x="534" y="261" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >How is watershed</text>
+<text x="534" y="278" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >response predicted?</text>
+<text x="810" y="240" font-size="17.5" font-weight="700" fill="#17353b" text-anchor="start" >Parameter sets</text>
+<text x="810" y="261" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >One set of values shared</text>
+<text x="810" y="278" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >across inventories</text>
+<text x="1028" y="240" font-size="17.5" font-weight="700" fill="#17353b" text-anchor="start" >Response replicates</text>
+<text x="1028" y="261" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >Each realization keeps</text>
+<text x="1028" y="278" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >inventory and set fixed</text>
+<path class="wire" d="M34 291 H1206" stroke="#d4ded9" stroke-width="1"/>
+<path class="wire" d="M432 331 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M432 378 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M432 425 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M432 519 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M432 566 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M432 613 H456" stroke="#85958f" stroke-width="1.4"/>
+<path class="wire" d="M456 331 V613" stroke="#85958f" stroke-width="1.6"/>
+<path class="wire" d="M456 470 H478" stroke="#718485" stroke-width="1.65"/>
+<circle cx="478" cy="470" r="3.8" fill="#415e5c" stroke="none" stroke-width="1"/>
+<path class="wire" d="M478 470 C498 470 495 378 522 378" stroke="#176957" stroke-width="2"/>
+<path d="M522 374.2 L528 378 L522 381.8 Z" fill="#176957"/>
+<path class="wire" d="M478 470 C498 470 495 566 522 566" stroke="#445f89" stroke-width="2"/>
+<path d="M522 562.2 L528 566 L522 569.8 Z" fill="#445f89"/>
+<text x="35" y="359" font-size="14" font-weight="650" fill="#50696b" text-anchor="start" >Strategy 1</text>
+<text x="35" y="386" font-size="19.5" font-weight="700" fill="#17353b" text-anchor="start" >Cover crops</text>
+<use xlink:href="#leg-crop" transform="translate(45 409) scale(0.96)"/>
+<path class="wire" d="M182 378 H240" stroke="#718485" stroke-width="1.65"/>
+<path d="M239 374.2 L245 378 L239 381.8 Z" fill="#718485"/>
+<rect x="248" y="304" width="184" height="148" rx="7" fill="#fbfcf8" stroke="#d7e1d8" stroke-width="1.1"/>
+<use xlink:href="#map-s1-1" transform="translate(255 312) scale(1.13)"/>
+<text x="323" y="337" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 1</text>
+<use xlink:href="#map-s1-2" transform="translate(255 359) scale(1.13)"/>
+<text x="323" y="384" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 2</text>
+<use xlink:href="#map-s1-3" transform="translate(255 406) scale(1.13)"/>
+<text x="323" y="431" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 3</text>
+<text x="35" y="547" font-size="14" font-weight="650" fill="#50696b" text-anchor="start" >Strategy 2</text>
+<text x="35" y="574" font-size="19.5" font-weight="700" fill="#17353b" text-anchor="start" >Mixed practices</text>
+<use xlink:href="#leg-crop" transform="translate(45 597) scale(0.96)"/>
+<use xlink:href="#leg-wet" transform="translate(72 597) scale(0.96)"/>
+<use xlink:href="#leg-water" transform="translate(99 597) scale(0.96)"/>
+<path class="wire" d="M214 566 H240" stroke="#718485" stroke-width="1.65"/>
+<path d="M239 562.2 L245 566 L239 569.8 Z" fill="#718485"/>
+<rect x="248" y="492" width="184" height="148" rx="7" fill="#fbfcf8" stroke="#d7e1d8" stroke-width="1.1"/>
+<use xlink:href="#map-s2-1" transform="translate(255 500) scale(1.13)"/>
+<text x="323" y="525" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 1</text>
+<use xlink:href="#map-s2-2" transform="translate(255 547) scale(1.13)"/>
+<text x="323" y="572" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 2</text>
+<use xlink:href="#map-s2-3" transform="translate(255 594) scale(1.13)"/>
+<text x="323" y="619" font-size="14.2" font-weight="600" fill="#324c50" text-anchor="start" >Inventory 3</text>
+<g id="formulation-A">
+<rect x="534" y="327" width="201" height="102" rx="7" fill="#eaf4ed" stroke="#9cc3af" stroke-width="1.1"/>
+<text x="548" y="350" font-size="13" font-weight="700" fill="#176957" text-anchor="start" >Formulation A</text>
+<g transform="translate(691 338) scale(0.85)">
+<path class="wire" d="M2 13 H16 L28 2" stroke="#176957" stroke-width="2"/>
+<circle cx="2" cy="13" r="2.7" fill="#fff" stroke="#176957" stroke-width="1.7"/>
+<circle cx="16" cy="13" r="2.7" fill="#fff" stroke="#176957" stroke-width="1.7"/>
+<circle cx="28" cy="2" r="2.7" fill="#fff" stroke="#176957" stroke-width="1.7"/>
+</g>
+<text x="548" y="376" font-size="18.8" font-weight="700" fill="#17353b" text-anchor="start" >Statistical</text>
+<text x="548" y="399" font-size="17.2" font-weight="600" fill="#324c50" text-anchor="start" >load model</text>
+<path class="wire" d="M735 378 H748" stroke="#176957" stroke-width="1.8"/>
+<g id="parameter-A1">
+<path class="wire" d="M748 378 C769 378 777 339 808 339" stroke="#176957" stroke-width="1.8"/>
+<circle cx="812" cy="339" r="3" fill="#176957" stroke="none" stroke-width="1"/>
+<rect x="820" y="323.5" width="111" height="31" rx="5" fill="#fff" stroke="#9cc3af" stroke-width="1"/>
+<g transform="translate(831 335.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#176957" stroke-width="1.1"/>
+<circle cx="4" cy="0" r="2.45" fill="#176957" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#176957" stroke-width="1.1"/>
+<circle cx="11" cy="7" r="2.45" fill="#176957" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="344" font-size="15" font-weight="700" fill="#176957" text-anchor="start" >Set A1</text>
+<g id="replicate-A1-1">
+<path class="wire" d="M932 339 H949 C982 339 996 315 1031 315 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="315" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="319.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-A1-2">
+<path class="wire" d="M932 339 H949 C982 339 996 331 1031 331 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="331" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="335.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 2</text>
+</g>
+<g id="replicate-A1-3">
+<path class="wire" d="M932 339 H949 C982 339 996 347 1031 347 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="347" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="351.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 3</text>
+</g>
+<g id="replicate-A1-4">
+<path class="wire" d="M932 339 H949 C982 339 996 363 1031 363 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="363" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="367.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 4</text>
+</g>
+</g>
+<g id="parameter-A2">
+<path class="wire" d="M748 378 C769 378 777 417 808 417" stroke="#176957" stroke-width="1.8"/>
+<circle cx="812" cy="417" r="3" fill="#176957" stroke="none" stroke-width="1"/>
+<rect x="820" y="401.5" width="111" height="31" rx="5" fill="#fff" stroke="#9cc3af" stroke-width="1"/>
+<g transform="translate(831 413.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#176957" stroke-width="1.1"/>
+<circle cx="12" cy="0" r="2.45" fill="#176957" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#176957" stroke-width="1.1"/>
+<circle cx="6" cy="7" r="2.45" fill="#176957" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="422" font-size="15" font-weight="700" fill="#176957" text-anchor="start" >Set A2</text>
+<g id="replicate-A2-1">
+<path class="wire" d="M932 417 H949 C982 417 996 393 1031 393 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="393" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="397.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-A2-2">
+<path class="wire" d="M932 417 H949 C982 417 996 409 1031 409 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="409" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="413.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 2</text>
+</g>
+<g id="replicate-A2-3">
+<path class="wire" d="M932 417 H949 C982 417 996 425 1031 425 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="425" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="429.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 3</text>
+</g>
+<g id="replicate-A2-4">
+<path class="wire" d="M932 417 H949 C982 417 996 441 1031 441 H1076" stroke="#176957" stroke-width="1.45"/>
+<circle cx="1081" cy="441" r="3.6" fill="#fff" stroke="#176957" stroke-width="1.6"/>
+<text x="1093" y="445.2" font-size="13" font-weight="550" fill="#176957" text-anchor="start" >Replicate 4</text>
+</g>
+</g>
+</g>
+<g id="formulation-B">
+<rect x="534" y="515" width="201" height="102" rx="7" fill="#ecf1f8" stroke="#adbed5" stroke-width="1.1"/>
+<text x="548" y="538" font-size="13" font-weight="700" fill="#445f89" text-anchor="start" >Formulation B</text>
+<g transform="translate(691 526) scale(0.85)">
+<path class="wire" d="M2 2 L15 11 H29 M2 20 L15 11" stroke="#445f89" stroke-width="2"/>
+<circle cx="2" cy="2" r="2.7" fill="#fff" stroke="#445f89" stroke-width="1.7"/>
+<circle cx="2" cy="20" r="2.7" fill="#fff" stroke="#445f89" stroke-width="1.7"/>
+<circle cx="15" cy="11" r="2.7" fill="#fff" stroke="#445f89" stroke-width="1.7"/>
+<circle cx="29" cy="11" r="2.7" fill="#fff" stroke="#445f89" stroke-width="1.7"/>
+</g>
+<text x="548" y="564" font-size="18.8" font-weight="700" fill="#17353b" text-anchor="start" >PLET/RUSLE</text>
+<text x="548" y="587" font-size="15.4" font-weight="600" fill="#324c50" text-anchor="start" >Runoff and erosion</text>
+<path class="wire" d="M735 566 H748" stroke="#445f89" stroke-width="1.8"/>
+<g id="parameter-B1">
+<path class="wire" d="M748 566 C769 566 777 497 808 497" stroke="#445f89" stroke-width="1.8"/>
+<circle cx="812" cy="497" r="3" fill="#445f89" stroke="none" stroke-width="1"/>
+<rect x="820" y="481.5" width="111" height="31" rx="5" fill="#fff" stroke="#adbed5" stroke-width="1"/>
+<g transform="translate(831 493.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="4" cy="0" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="11" cy="7" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="502" font-size="15" font-weight="700" fill="#445f89" text-anchor="start" >Set B1</text>
+<g id="replicate-B1-1">
+<path class="wire" d="M932 497 H949 C982 497 996 488 1031 488 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="488" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="492.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-B1-2">
+<path class="wire" d="M932 497 H949 C982 497 996 506 1031 506 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="506" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="510.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 2</text>
+</g>
+</g>
+<g id="parameter-B2">
+<path class="wire" d="M748 566 C769 566 777 543 808 543" stroke="#445f89" stroke-width="1.8"/>
+<circle cx="812" cy="543" r="3" fill="#445f89" stroke="none" stroke-width="1"/>
+<rect x="820" y="527.5" width="111" height="31" rx="5" fill="#fff" stroke="#adbed5" stroke-width="1"/>
+<g transform="translate(831 539.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="12" cy="0" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="6" cy="7" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="548" font-size="15" font-weight="700" fill="#445f89" text-anchor="start" >Set B2</text>
+<g id="replicate-B2-1">
+<path class="wire" d="M932 543 H949 C982 543 996 534 1031 534 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="534" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="538.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-B2-2">
+<path class="wire" d="M932 543 H949 C982 543 996 552 1031 552 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="552" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="556.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 2</text>
+</g>
+</g>
+<g id="parameter-B3">
+<path class="wire" d="M748 566 C769 566 777 589 808 589" stroke="#445f89" stroke-width="1.8"/>
+<circle cx="812" cy="589" r="3" fill="#445f89" stroke="none" stroke-width="1"/>
+<rect x="820" y="573.5" width="111" height="31" rx="5" fill="#fff" stroke="#adbed5" stroke-width="1"/>
+<g transform="translate(831 585.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="8" cy="0" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="14" cy="7" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="594" font-size="15" font-weight="700" fill="#445f89" text-anchor="start" >Set B3</text>
+<g id="replicate-B3-1">
+<path class="wire" d="M932 589 H949 C982 589 996 580 1031 580 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="580" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="584.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-B3-2">
+<path class="wire" d="M932 589 H949 C982 589 996 598 1031 598 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="598" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="602.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 2</text>
+</g>
+</g>
+<g id="parameter-B4">
+<path class="wire" d="M748 566 C769 566 777 635 808 635" stroke="#445f89" stroke-width="1.8"/>
+<circle cx="812" cy="635" r="3" fill="#445f89" stroke="none" stroke-width="1"/>
+<rect x="820" y="619.5" width="111" height="31" rx="5" fill="#fff" stroke="#adbed5" stroke-width="1"/>
+<g transform="translate(831 631.7) scale(0.85)">
+<path class="wire" d="M0 0 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="14" cy="0" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+<path class="wire" d="M0 7 h18" stroke="#445f89" stroke-width="1.1"/>
+<circle cx="3" cy="7" r="2.45" fill="#445f89" stroke="none" stroke-width="1"/>
+</g>
+<text x="858" y="640" font-size="15" font-weight="700" fill="#445f89" text-anchor="start" >Set B4</text>
+<g id="replicate-B4-1">
+<path class="wire" d="M932 635 H949 C982 635 996 626 1031 626 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="626" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="630.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 1</text>
+</g>
+<g id="replicate-B4-2">
+<path class="wire" d="M932 635 H949 C982 635 996 644 1031 644 H1076" stroke="#445f89" stroke-width="1.45"/>
+<circle cx="1081" cy="644" r="3.6" fill="#fff" stroke="#445f89" stroke-width="1.6"/>
+<text x="1093" y="648.2" font-size="13" font-weight="550" fill="#445f89" text-anchor="start" >Replicate 2</text>
+</g>
+</g>
+</g>
+<path class="wire" d="M34 663 H1206" stroke="#d4ded9" stroke-width="1"/>
+<text x="35" y="689" font-size="14" font-weight="700" fill="#17353b" text-anchor="start" >Map symbols</text>
+<use xlink:href="#leg-crop" transform="translate(153 684) scale(0.96)"/>
+<text x="168" y="689" font-size="14" font-weight="400" fill="#324c50" text-anchor="start" >Cover crop</text>
+<use xlink:href="#leg-wet" transform="translate(284 684) scale(0.96)"/>
+<text x="299" y="689" font-size="14" font-weight="400" fill="#324c50" text-anchor="start" >Wetland</text>
+<use xlink:href="#leg-water" transform="translate(396 684) scale(0.96)"/>
+<text x="411" y="689" font-size="14" font-weight="400" fill="#324c50" text-anchor="start" >Grassed waterway</text>
+<text x="645" y="689" font-size="13.7" font-weight="400" fill="#50696b" text-anchor="start" >Inventories can vary in practice type, count, location, size and cost.</text>
+<rect x="34" y="708" width="1172" height="51" rx="6" fill="#eef4f2" stroke="none" stroke-width="1"/>
+<text x="49" y="739" font-size="15" font-weight="700" fill="#17353b" text-anchor="start" >48 evaluations per strategy</text>
+<path class="wire" d="M309 721 V746" stroke="#b6ccc4" stroke-width="1"/>
+<text x="330" y="739" font-size="15" font-weight="400" fill="#324c50" text-anchor="start" >Compare predicted outlet loads and target attainment within budget for each strategy and formulation.</text>
+</svg>

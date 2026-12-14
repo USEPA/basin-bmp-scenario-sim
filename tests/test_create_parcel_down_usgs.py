@@ -17,6 +17,13 @@ from utils.rasterio_compat import read_band
 
 
 def study():
+    """Build the two-parcel geometry used by DEM download tests.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Result of the fixture call to ``gpd.GeoDataFrame``.
+    """
     return gpd.GeoDataFrame(
         {"pid": [1, 2]},
         geometry=[box(500000, 4400000, 500040, 4400040),
@@ -26,6 +33,19 @@ def study():
 
 
 def tif(path, bounds=(499950, 4399950, 500150, 4400150), *, nodata_patch=False):
+    """Write a synthetic elevation GeoTIFF with optional nodata cells.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Filesystem location read or written by the helper.
+    bounds : tuple of float, optional
+        Spatial bounding coordinates for the synthetic geometry or raster. Defaults
+        to ``(499950, 4399950, 500150, 4400150)``.
+    nodata_patch : bool, optional
+        Nodata patch supplied by the fixture or patched caller. Defaults to
+        ``False``.
+    """
     minx, miny, maxx, maxy = bounds
     data = np.arange(400, dtype=np.float32).reshape(20, 20)
     if nodata_patch:
@@ -40,10 +60,31 @@ def tif(path, bounds=(499950, 4399950, 500150, 4400150), *, nodata_patch=False):
 
 
 def test_availability_index_requires_full_aoi_not_any_intersection(monkeypatch):
+    """Verify availability index requires full aoi not any intersection.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     full = box(-83, 39, -82, 40)
     half = box(-83, 39, -82.5, 40)
 
     def fake_json(url, params):
+        """Simulate JSON for this regression.
+
+        Parameters
+        ----------
+        url : str
+            Requested URL intercepted by the network test double.
+        params : object
+            Parameters supplied to the model or request test double.
+
+        Returns
+        -------
+        dict
+            Fixture mapping containing ``features``.
+        """
         assert params["f"] == "geojson"
         assert params["inSR"] == params["outSR"] == 4326
         index = int(url.split("/")[-2])
@@ -57,10 +98,31 @@ def test_availability_index_requires_full_aoi_not_any_intersection(monkeypatch):
 
 
 def test_index_pages_and_does_not_silently_ignore_api_failure(monkeypatch):
+    """Verify index pages and does not silently ignore API failure.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     g = box(-83, 39, -82, 40)
     calls = []
 
     def pages(url, params):
+        """Serve successive feature-service pages for pagination tests.
+
+        Parameters
+        ----------
+        url : str
+            Requested URL intercepted by the network test double.
+        params : object
+            Parameters supplied to the model or request test double.
+
+        Returns
+        -------
+        dict
+            Fixture mapping containing ``features``, ``exceededTransferLimit``.
+        """
         calls.append(params["resultOffset"])
         if len(calls) == 1:
             return {"features": [{"geometry": mapping(g)}] * 200, "exceededTransferLimit": True}
@@ -70,6 +132,15 @@ def test_index_pages_and_does_not_silently_ignore_api_failure(monkeypatch):
     assert calls == [0, 200]
 
     def failure(url, params):
+        """Inject the failure required by the surrounding regression case.
+
+        Parameters
+        ----------
+        url : str
+            Requested URL intercepted by the network test double.
+        params : object
+            Parameters supplied to the model or request test double.
+        """
         raise usgs_dem.USGSDownloadError("HTTP 503")
     monkeypatch.setattr(usgs_dem, "_json_get", failure)
     with pytest.raises(usgs_dem.USGSDownloadError, match="HTTP 503"):
@@ -77,6 +148,7 @@ def test_index_pages_and_does_not_silently_ignore_api_failure(monkeypatch):
 
 
 def test_selection_accepts_only_full_coverage_and_requires_explicit_choice():
+    """Verify selection accepts only full coverage and requires explicit choice."""
     coverage = {r.key: (1.0 if r.key == "10m" else 0.5) for r in usgs_dem.RESOLUTIONS}
     assert usgs_dem.choose_resolution(coverage, None, input_fn=lambda _: "5").key == "10m"
     assert usgs_dem.choose_resolution(coverage, "10m").key == "10m"
@@ -84,11 +156,36 @@ def test_selection_accepts_only_full_coverage_and_requires_explicit_choice():
         usgs_dem.choose_resolution(coverage, "1m")
     with pytest.raises(usgs_dem.USGSDownloadError, match="Noninteractive"):
         def eof(_):
+            """Inject the failure required by the surrounding regression case.
+
+            Parameters
+            ----------
+            _ : object
+                 supplied by the fixture or patched caller.
+            """
             raise EOFError
         usgs_dem.choose_resolution(coverage, None, input_fn=eof)
 
 
 def product(i, extent, date="2024-01-01"):
+    """Build a DEM catalog item with a specified footprint and date.
+
+    Parameters
+    ----------
+    i : int
+        Index selecting the fixture item or realization.
+    extent : object
+        Extent supplied by the fixture or patched caller.
+    date : str, optional
+        Date supplied by the fixture or patched caller. Defaults to
+        ``'2024-01-01'``.
+
+    Returns
+    -------
+    dict
+        Fixture mapping containing ``sourceId``, ``downloadURL``, ``boundingBox``,
+        ``publicationDate``, ``sizeInBytes``.
+    """
     return {"sourceId": str(i), "downloadURL": f"https://prd-tnm.s3.amazonaws.com/data/{i}.tif",
             "boundingBox": {"minX": extent[0], "minY": extent[1],
                             "maxX": extent[2], "maxY": extent[3]},
@@ -96,6 +193,13 @@ def product(i, extent, date="2024-01-01"):
 
 
 def test_product_query_selects_tiling_and_not_historical_duplicates(monkeypatch):
+    """Verify product query selects tiling and not historical duplicates.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     aoi = box(-83, 39, -82, 40)
     all_products = [
         product("old", (-83,39,-82.5,40), "2015-01-01"),
@@ -112,18 +216,48 @@ def test_product_query_selects_tiling_and_not_historical_duplicates(monkeypatch)
 
 
 def fake_usgs(monkeypatch, *, nodata=False):
+    """Simulate usgs for this regression.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    nodata : bool, optional
+        Raster value representing missing data in the fixture. Defaults to
+        ``False``.
+    """
     local, geo, crs = usgs_dem._metric_aoi(study(), 10)
     cov = {r.key: (1.0 if r.key == "10m" else 0.0) for r in usgs_dem.RESOLUTIONS}
     monkeypatch.setattr(usgs_dem, "check_resolutions", lambda parcels, buffer_m, **kwargs: (local, geo, crs, cov))
     monkeypatch.setattr(usgs_dem, "query_products", lambda res, geo: [product("1", geo.bounds)])
 
     def download(url, path, timeout=90):
+        """Write the synthetic DEM tile requested by the downloader.
+
+        Parameters
+        ----------
+        url : str
+            Requested URL intercepted by the network test double.
+        path : pathlib.Path
+            Filesystem location read or written by the helper.
+        timeout : int, optional
+            Timeout in seconds accepted by the patched operation. Defaults to ``90``.
+        """
         path.parent.mkdir(parents=True, exist_ok=True)
         tif(path, nodata_patch=nodata)
     monkeypatch.setattr(usgs_dem, "_download_tile", download)
 
 
 def test_usgs_creates_projected_meter_dem_and_verifies_coverage(monkeypatch, tmp_path):
+    """Verify usgs creates projected meter DEM and verifies coverage.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     fake_usgs(monkeypatch)
     out = usgs_dem.get_dem_from_usgs(
         study(), resolution="10m", buffer_m=10,
@@ -138,6 +272,15 @@ def test_usgs_creates_projected_meter_dem_and_verifies_coverage(monkeypatch, tmp
 
 
 def test_usgs_does_not_accept_index_only_if_actual_raster_has_gaps(monkeypatch, tmp_path):
+    """Verify usgs does not accept index only if actual raster has gaps.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     fake_usgs(monkeypatch, nodata=True)
     with pytest.raises(usgs_dem.USGSDownloadError, match="nodata"):
         usgs_dem.get_dem_from_usgs(
@@ -147,6 +290,15 @@ def test_usgs_does_not_accept_index_only_if_actual_raster_has_gaps(monkeypatch, 
 
 
 def test_list_only_does_not_download(monkeypatch, tmp_path):
+    """Verify list only does not download.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     fake_usgs(monkeypatch)
     monkeypatch.setattr(usgs_dem, "_download_tile", lambda *a, **k: pytest.fail("download not allowed"))
     assert usgs_dem.get_dem_from_usgs(
@@ -157,6 +309,15 @@ def test_list_only_does_not_download(monkeypatch, tmp_path):
 
 
 def test_large_dem_refused_before_query_or_download(monkeypatch, tmp_path):
+    """Verify large DEM refused before query or download.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     fake_usgs(monkeypatch)
     monkeypatch.setattr(usgs_dem, "query_products", lambda *a: pytest.fail("no query yet"))
     with pytest.raises(usgs_dem.USGSDownloadError, match="max-dem-cells"):
@@ -167,6 +328,13 @@ def test_large_dem_refused_before_query_or_download(monkeypatch, tmp_path):
 
 
 def test_zip_path_traversal_protection(tmp_path):
+    """Verify zip path traversal protection.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     archive = tmp_path/"bad.zip"
     with zipfile.ZipFile(archive, "w") as z:
         z.writestr("../outside.tif", "danger")
@@ -175,6 +343,15 @@ def test_zip_path_traversal_protection(tmp_path):
 
 
 def test_local_dem_cli_path_skips_online_api(tmp_path, monkeypatch):
+    """Verify local DEM CLI path skips online API.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     from whitebox_test_support import fake_whitebox_file_pipeline
     fake_whitebox_file_pipeline(monkeypatch)
     study().to_file(tmp_path / "parcels.gpkg", driver="GPKG")
@@ -191,6 +368,15 @@ def test_local_dem_cli_path_skips_online_api(tmp_path, monkeypatch):
 
 
 def test_missing_dem_cli_routes_to_usgs(monkeypatch, tmp_path):
+    """Verify missing DEM CLI routes to usgs.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     from whitebox_test_support import fake_whitebox_file_pipeline
     fake_whitebox_file_pipeline(monkeypatch)
     study().to_file(tmp_path / "parcels.gpkg", driver="GPKG")
@@ -199,6 +385,20 @@ def test_missing_dem_cli_routes_to_usgs(monkeypatch, tmp_path):
     called = {}
 
     def get_dem(parcels, **kwargs):
+        """Capture download options and return the prepared DEM raster.
+
+        Parameters
+        ----------
+        parcels : object
+            Parcels supplied by the fixture or patched caller.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+
+        Returns
+        -------
+        object
+            Constructed or selected ``raster`` fixture value.
+        """
         called.update(kwargs)
         assert len(parcels) == 2
         return raster
@@ -211,8 +411,31 @@ def test_missing_dem_cli_routes_to_usgs(monkeypatch, tmp_path):
 
 
 def test_s1m_uses_separate_official_availability_layer(monkeypatch):
+    """Verify s1m uses separate official availability layer.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     observed = []
     def report(layer, geo, *, index_url):
+        """Record the requested DEM coverage layer and return complete coverage.
+
+        Parameters
+        ----------
+        layer : str
+            GeoPackage layer name requested by the reader or writer.
+        geo : object
+            Geometry or geospatial fixture supplied by the test.
+        index_url : str
+            Catalog URL used by the download fixture.
+
+        Returns
+        -------
+        float
+            Numeric fixture value used in the expected calculation.
+        """
         observed.append((layer, index_url))
         return 1.0
     monkeypatch.setattr(usgs_dem, "_index_coverage", report)
@@ -223,8 +446,29 @@ def test_s1m_uses_separate_official_availability_layer(monkeypatch):
 
 
 def test_product_pagination(monkeypatch):
+    """Verify product pagination.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     calls = []
     def paged(url, params):
+        """Serve successive catalog pages for pagination coverage tests.
+
+        Parameters
+        ----------
+        url : str
+            Requested URL intercepted by the network test double.
+        params : object
+            Parameters supplied to the model or request test double.
+
+        Returns
+        -------
+        dict
+            Fixture mapping containing ``items``.
+        """
         calls.append(params["offset"])
         if len(calls) == 1:
             return {"items": [product(f"unused_{i}", (-85, 35, -84, 36)) for i in range(500)]}
@@ -238,6 +482,13 @@ def test_product_pagination(monkeypatch):
 
 
 def test_zip_dem_is_readable_and_safe(tmp_path):
+    """Verify zip DEM is readable and safe.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     tif_file = tmp_path/"tile.tif"
     tif(tif_file)
     zipped = tmp_path/"tile.zip"
@@ -249,6 +500,15 @@ def test_zip_dem_is_readable_and_safe(tmp_path):
 
 
 def test_usgs_requires_user_download_confirmation(monkeypatch, tmp_path):
+    """Verify usgs requires user download confirmation.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     fake_usgs(monkeypatch)
     called = []
     monkeypatch.setattr(usgs_dem, "_download_tile", lambda *a, **kw: called.append(a))
@@ -263,11 +523,29 @@ def test_usgs_requires_user_download_confirmation(monkeypatch, tmp_path):
 
 
 def test_missing_dem_list_only_does_not_create_csv(monkeypatch, tmp_path):
+    """Verify missing DEM list only does not create CSV.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     parcels = tmp_path / "parcels.gpkg"
     study().to_file(parcels, driver="GPKG")
     out = tmp_path / "unused.csv"
     observed = []
     def check(gdf, **kwargs):
+        """Record and assert the geospatial inputs passed to the patched operation.
+
+        Parameters
+        ----------
+        gdf : object
+            Gdf supplied by the fixture or patched caller.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+        """
         observed.append(kwargs)
         assert len(gdf) == 2
         return None
@@ -280,6 +558,15 @@ def test_missing_dem_list_only_does_not_create_csv(monkeypatch, tmp_path):
 
 
 def test_download_manifest_records_3dep_source(monkeypatch, tmp_path):
+    """Verify download manifest records 3dep source.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     import json
     fake_usgs(monkeypatch)
     dem = usgs_dem.get_dem_from_usgs(

@@ -8,24 +8,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.constants import (
-    CFG_BMP_COST,
-    CFG_BMP_FAIL_RATE,
-    CFG_BMP_FAIL_REDUCTION,
-    CFG_BUFFER_DEPTH_FT,
-    CFG_OUTPUTS,
-    CFG_VERBOSE,
+from annual_input_fixtures import evaluate_payload
+from basin_bmp_sim.common.columns import (
     COL_NDR_F_TO_S,
     COL_NDR_S_TO_O,
     COL_SDR_F_TO_S,
     COL_SDR_S_TO_O,
-    DATA_AVG_AREA_HA,
-    DATA_AVG_PERIM_M,
-    DATA_BMP_COST,
-    INCH_OVER_HA_TO_LITERS,
-    TON_PER_ACRE_TO_KG_PER_HA,
 )
-from src.model import _run_one_scenario
+from basin_bmp_sim.common.units import INCH_OVER_HA_TO_LITERS, TON_PER_ACRE_TO_KG_PER_HA
+from basin_bmp_sim.config.keys import (
+    CFG_BMP_FAIL_RATE,
+    CFG_BMP_FAIL_REDUCTION,
+)
 
 
 def _fixed_plet_tables() -> tuple[
@@ -35,9 +29,17 @@ def _fixed_plet_tables() -> tuple[
     pd.DataFrame,
     pd.DataFrame,
 ]:
-    """Return fixed PLET/RUSLE and concentration tables for the golden case."""
+    """Return fixed PLET/RUSLE and concentration tables for the golden case.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]
+        Fixture values in the order ``plet``, ``hydrology``, ``rusle``,
+        ``runoff_concentrations``, ``groundwater_concentrations``.
+    """
     plet = pd.DataFrame(
         [
+            {"pid": None, "parameter": "avg_rain_in", "value": 1.28},
             {"pid": None, "parameter": "annual_precip_in", "value": 40.0},
             {"pid": None, "parameter": "rain_days", "value": 100.0},
             {"pid": None, "parameter": "rain_correction_fraction", "value": 0.80},
@@ -92,6 +94,13 @@ def _fixed_plet_tables() -> tuple[
 
 
 def _shared_payload() -> dict:
+    """Build prepared parcel, pathway and BMP inputs for annual regression.
+
+    Returns
+    -------
+    dict
+        Synthetic field values used by the regression.
+    """
     plet, hydrology, rusle, runoff_concentrations, groundwater_concentrations = (
         _fixed_plet_tables()
     )
@@ -103,16 +112,7 @@ def _shared_payload() -> dict:
             COL_NDR_S_TO_O: 1.0,
         }
     }
-    bmp_cost = pd.DataFrame(
-        [{"cps": 340, "unit": "usd/project", "value": 50.0}]
-    )
-    data = {
-        DATA_BMP_COST: bmp_cost,
-        DATA_AVG_AREA_HA: 1.0,
-        DATA_AVG_PERIM_M: 100.0,
-    }
     return {
-        "data": data,
         "parcel_ids": ["P1"],
         "pid_to_index": {"P1": 0},
         "pollutants": ["TN", "TP", "TSS"],
@@ -120,9 +120,6 @@ def _shared_payload() -> dict:
         "parcel_perim_m": np.asarray([100.0]),
         "parcel_out_oids": [["O1"]],
         "parcel_up_idxs": [[]],
-        "parcel_selection_ids": ["P1"],
-        "parcel_selection_probs": np.asarray([1.0]),
-        "selection_source_idxs": np.asarray([0]),
         "outlet_oids": ["O1"],
         "outlet_target_map": {},
         "outlet_mean_map": {},
@@ -158,47 +155,35 @@ def _shared_payload() -> dict:
         "pollutant_load_rate_is_aggregate": False,
         "groundwater_loads": True,
         "bmp_cps": [340],
-        "bmp_selection_probs": np.asarray([1.0]),
-        "avg_area_ha": 1.0,
-        "avg_perim_m": 100.0,
-        "random_seed": 12345,
     }
 
 
-def _config(outputs: Path) -> dict:
-    return {
-        CFG_OUTPUTS: str(outputs),
-        CFG_VERBOSE: False,
-        CFG_BMP_COST: "synthetic_bmp_cost.csv",
-        CFG_BMP_FAIL_RATE: 0.0,
-        CFG_BMP_FAIL_REDUCTION: 0.5,
-        CFG_BUFFER_DEPTH_FT: 10.0,
-        "bmp_limit_n": 1,
-        "bmp_limit_usd": None,
-    }
+def _config() -> dict:
+    """Build scientific response settings for the selected regression case.
+
+    Returns
+    -------
+    dict
+        BMP failure probability and reduced performance when failure occurs.
+    """
+    return {CFG_BMP_FAIL_RATE: 0.0, CFG_BMP_FAIL_REDUCTION: 0.5}
 
 
 def test_deterministic_plet_scenario_matches_golden_reference(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    """Exercise PLET, RUSLE, BMP, cost, routing, summary, and output logic."""
-    outputs = tmp_path / "outputs"
-    written: dict[tuple[str, str], pd.DataFrame] = {}
+    """Exercise PLET, RUSLE, BMP, cost, routing, summary, and output logic.
 
-    def capture_parquet(df: pd.DataFrame, path: Path, *, logger) -> None:
-        del logger
-        written[(path.parent.name, path.name)] = df.copy()
-
-    monkeypatch.setattr("src.model._write_parquet_atomic", capture_parquet)
-
-    records = _run_one_scenario(
-        _shared_payload(),
-        _config(outputs),
-        sidx=0,
-        seed=12345,
-        outputs_dir=outputs,
-    )
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
+    values, impacts, diagnostics = evaluate_payload(_shared_payload(), _config(), 12345)
+    tables = {name: pd.DataFrame(rows) for name, rows in diagnostics["tables"].items()}
 
     runoff_days = 100.0 * 0.25
     event_rainfall = 40.0 * 0.80 / runoff_days
@@ -245,10 +230,10 @@ def test_deterministic_plet_scenario_matches_golden_reference(
     }
     final = {pol: baseline[pol] - removed[pol] for pol in surface}
 
-    bmps = written[("bmps", "s1.parquet")]
-    parcels = written[("parcels", "s1.parquet")]
-    parameters = written[("load_parameters", "s1.parquet")]
-    metrics = written[("scenario_metrics", "s1.parquet")]
+    bmps = tables["bmps"]
+    parcels = tables["parcels"]
+    parameters = tables["load_parameters"]
+    metrics = tables["bmp_summary"]
 
     # Deterministic management decisions and cost.
     assert bmps["cps"].astype(int).tolist() == [340]
@@ -301,21 +286,25 @@ def test_deterministic_plet_scenario_matches_golden_reference(
             removed[pol]
         )
 
-        count_record = records[(pol, "O1", "count", "total")]
-        cost_record = records[(pol, "O1", "cost", "total")]
-        assert len(count_record) == len(cost_record) == 1
-        assert count_record[0][:2] == (1, 1.0)
-        assert cost_record[0][:2] == (1, 50.0)
-        assert float(count_record[0][2]) == pytest.approx(removed[pol], rel=1e-10)
-        assert float(cost_record[0][2]) == pytest.approx(removed[pol], rel=1e-10)
-        assert count_record[0] == pytest.approx((1, 1.0, removed[pol]))
-        assert cost_record[0] == pytest.approx((1, 50.0, removed[pol]))
+        result = values[f"{pol}_export"]["O1"]
+        assert result["baseline"] == pytest.approx(baseline[pol])
+        assert result["scenario"] == pytest.approx(final[pol])
+        assert impacts[0]["changes"][f"{pol}_export"]["O1"] == pytest.approx(-removed[pol])
+        assert diagnostics["sequence"][0]["scenario"][f"{pol}_export"]["O1"] == result["scenario"]
 
 
 def test_afo_integrated_scenario_keeps_feedlot_and_field_bmps_separate(
     tmp_path: Path, monkeypatch,
 ) -> None:
-    """End-to-end scenario with PLET, manure assignment, source-specific BMP, outputs."""
+    """End-to-end scenario with PLET, manure assignment, source-specific BMP, outputs.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
     from shapely.geometry import box
 
     base = _shared_payload()
@@ -326,23 +315,18 @@ def test_afo_integrated_scenario_keeps_feedlot_and_field_bmps_separate(
                      "factor_tn": 1., "factor_tp": 1.}],
         "fields": [{"afo_id": "TEST", "pid": "P1"}],
         "manure_concentration_increments": [
-            {"land_cover": "cropland", "pollutant": "TN", "value": 3.},
-            {"land_cover": "cropland", "pollutant": "TP", "value": 0.3},
+            {"land_cover": "cropland", "pollutant": "TN", "statistics": {"value": 3.}},
+            {"land_cover": "cropland", "pollutant": "TP", "statistics": {"value": 0.3}},
         ],
         "geometry": {"P1": box(0, 0, 100, 100)},
         "area_ha": {"P1": 1.0},
     }
     base["feedlot_bmp_cps"] = {340}
-    written: dict[tuple[str, str], pd.DataFrame] = {}
+    _, _, diagnostics = evaluate_payload(base, _config(), 123)
+    tables = {name: pd.DataFrame(rows) for name, rows in diagnostics["tables"].items()}
 
-    def capture(frame: pd.DataFrame, path: Path, *, logger):
-        written[(path.parent.name, path.name)] = frame.copy()
-
-    monkeypatch.setattr("src.model._write_parquet_atomic", capture)
-    _run_one_scenario(base, _config(tmp_path / "afo"), sidx=0, seed=123, outputs_dir=tmp_path / "afo")
-
-    allocations = written[("afo_manure_assignments", "s1.parquet")]
-    components = written[("afo_load_components", "s1.parquet")]
+    allocations = tables["afo_manure_assignments"]
+    components = tables["afo_load_components"]
     assert allocations["receiving_pid"].tolist() == ["P1"]
     tn = components[components.pollutant == "TN"].iloc[0]
     assert tn["baseline_direct_feedlot_surface_kg_yr"] > 0
@@ -359,17 +343,29 @@ def test_afo_integrated_scenario_keeps_feedlot_and_field_bmps_separate(
     # The very same BMP efficiency can instead be applied to the field source
     # without altering feedlot loads when CPS is not flagged as feedlot-only.
     base["feedlot_bmp_cps"] = set()
-    written.clear()
-    _run_one_scenario(base, _config(tmp_path / "field"), sidx=0, seed=123, outputs_dir=tmp_path / "field")
-    tn = written[("afo_load_components", "s1.parquet")]
+    _, _, diagnostics = evaluate_payload(base, _config(), 123)
+    tables = {name: pd.DataFrame(rows) for name, rows in diagnostics["tables"].items()}
+    tn = tables["afo_load_components"]
     tn = tn[tn.pollutant == "TN"].iloc[0]
     assert tn["final_direct_feedlot_surface_kg_yr"] == pytest.approx(tn["baseline_direct_feedlot_surface_kg_yr"])
     assert tn["final_manure_field_surface_kg_yr"] == pytest.approx(tn["baseline_manure_field_surface_kg_yr"] * .5)
 
 
 def _single_mass_afo_payload(*, statistical: bool) -> dict:
+    """Add one mass-based AFO and its hydrology to the annual fixture.
+
+    Parameters
+    ----------
+    statistical : bool
+        Whether the fixture selects the statistical formulation.
+
+    Returns
+    -------
+    dict
+        Constructed or selected ``payload`` fixture value.
+    """
     from shapely.geometry import box
-    from src.afo import reference_excretion_factors
+    from basin_bmp_sim.config.annual.afo import reference_excretion_factors
     payload = _shared_payload()
     payload["afo_inputs"] = {
         "method": "mass_based",
@@ -402,19 +398,29 @@ def _single_mass_afo_payload(*, statistical: bool) -> dict:
 
 @pytest.mark.parametrize("statistical", [False, True])
 def test_mass_based_integrated_baseline_bmp_and_outputs(tmp_path, monkeypatch, statistical):
-    """Both modes conserve nutrient masses and omit wet-manure accounting."""
-    written = {}
-    monkeypatch.setattr("src.model._write_parquet_atomic",
-                        lambda df, path, logger: written.setdefault((path.parent.name, path.name), df.copy()))
+    """Both modes conserve nutrient masses and omit wet-manure accounting.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    statistical : bool
+        Whether the fixture selects the statistical formulation.
+    """
     payload = _single_mass_afo_payload(statistical=statistical)
-    _run_one_scenario(payload, _config(tmp_path), sidx=0, seed=1234, outputs_dir=tmp_path)
-    ledger = written[("afo_mass_ledger", "s1.parquet")]
-    budget = written[("afo_operation_budgets", "s1.parquet")]
+    _, _, diagnostics = evaluate_payload(payload, _config(), 1234)
+    tables = {name: pd.DataFrame(rows) for name, rows in diagnostics["tables"].items()}
+    ledger = tables["afo_mass_ledger"]
+    budget = tables["afo_operation_budgets"]
     assert not {
         "animal_manure_produced_kg", "operation_available_manure_kg", "manure_applied_kg",
     }.intersection(ledger.columns)
-    assert set(budget.columns) == {
-        "scenario", "afo_id", "receiver_count",
+    assert set(budget.columns) >= {
+        "tn_unexplained_kg", "tp_unexplained_kg",
+        "final_tn_direct_runoff_kg", "final_tp_direct_runoff_kg",
+        "realization_id", "afo_id", "receiver_count",
         "tn_produced_kg", "tp_produced_kg", "tn_available_kg", "tp_available_kg",
         "tn_applied_kg", "tp_applied_kg", "tn_exported_kg", "tp_exported_kg",
         "final_tn_available_kg", "final_tp_available_kg",
@@ -427,23 +433,21 @@ def test_mass_based_integrated_baseline_bmp_and_outputs(tmp_path, monkeypatch, s
     assert len(ledger)==1
     assert ledger.iloc[0].tn_applied_kg>ledger.iloc[0].tn_exported_kg>0
     assert ledger.iloc[0].tp_applied_kg>ledger.iloc[0].tp_exported_kg>0
-    source = written[("afo_load_components", "s1.parquet")]
+    source = tables["afo_load_components"]
     tn = source[source.pollutant=="TN"].iloc[0]
     assert tn.baseline_manure_field_surface_kg_yr>0
     assert tn.baseline_manure_field_subsurface_kg_yr==0
     assert tn.final_manure_field_surface_kg_yr==pytest.approx(tn.baseline_manure_field_surface_kg_yr)
     assert tn.final_direct_feedlot_surface_kg_yr==pytest.approx(.5*tn.baseline_direct_feedlot_surface_kg_yr)
-    assert ("parcels", "s1.parquet") in written
+    assert "parcels" in tables
 
 
 def test_merge_accounting_includes_induced_manure_receiving_parcels():
     """Feedlot treatment and manure transfer use their own outlet memberships."""
     from collections import defaultdict
     from types import SimpleNamespace
-    from src.model import (
-        _accumulate_delivered_bmp_reductions,
-        _removed_mass_by_parcel_kg,
-    )
+    from basin_bmp_sim.science.routing.outlet_delivery import _accumulate_delivered_bmp_reductions
+    from basin_bmp_sim.science.accounting.bmp_mass import _removed_mass_by_parcel_kg
 
     ratios = {
         ("P1", "O1"): dict(ndr_f_to_s=0.5, ndr_s_to_o=1.0,
@@ -452,12 +456,14 @@ def test_merge_accounting_includes_induced_manure_receiving_parcels():
                            sdr_f_to_s=0.2, sdr_s_to_o=1.0),
     }
     ctx = SimpleNamespace(
-        parcel_ids=["P1", "P2"],
-        pid_to_index={"P1": 0, "P2": 1},
-        parcel_area_ha=np.asarray([1.0, 1.0]),
-        pollutants=["TN"],
-        _get_parcel_out_oids=lambda idx: [["O1"], ["O2"]][idx],
-        _delivery_coeffs=lambda pid, oid: ratios[(pid, oid)],
+        inputs=SimpleNamespace(
+            parcel_ids=['P1', 'P2'],
+            pid_to_index={'P1': 0, 'P2': 1},
+            parcel_area_ha=np.asarray([1.0, 1.0]),
+            pollutants=['TN'],
+            parcel_out_oids=[['O1'], ['O2']],
+            delivery_coeffs=ratios,
+        ),
     )
     before = np.asarray([[10.0], [10.0]])
     after = np.asarray([[8.0], [11.0]])  # 2 kg removed, 1 kg induced
@@ -475,10 +481,8 @@ def test_merge_wetland_reductions_use_upstream_parcel_delivery_factors():
     """An upstream wetland change cannot be delivered using host-only factors."""
     from collections import defaultdict
     from types import SimpleNamespace
-    from src.model import (
-        _accumulate_delivered_bmp_reductions,
-        _removed_mass_by_parcel_kg,
-    )
+    from basin_bmp_sim.science.routing.outlet_delivery import _accumulate_delivered_bmp_reductions
+    from basin_bmp_sim.science.accounting.bmp_mass import _removed_mass_by_parcel_kg
 
     coeffs = {
         ("P1", "O1"): .1,
@@ -486,14 +490,13 @@ def test_merge_wetland_reductions_use_upstream_parcel_delivery_factors():
         ("P3", "O1"): 1.,
     }
     ctx = SimpleNamespace(
-        parcel_ids=["P1", "P2", "P3"],
-        pid_to_index={"P1": 0, "P2": 1, "P3": 2},
-        parcel_area_ha=np.ones(3),
-        pollutants=["TN"],
-        _get_parcel_out_oids=lambda idx: ["O1"],
-        _delivery_coeffs=lambda pid, oid: dict(
-            ndr_f_to_s=coeffs[(pid, oid)], ndr_s_to_o=1.0,
-            sdr_f_to_s=coeffs[(pid, oid)], sdr_s_to_o=1.0,
+        inputs=SimpleNamespace(
+            parcel_ids=['P1', 'P2', 'P3'],
+            pid_to_index={'P1': 0, 'P2': 1, 'P3': 2},
+            parcel_area_ha=np.ones(3),
+            pollutants=['TN'],
+            parcel_out_oids=[['O1']] * 3,
+            delivery_coeffs={key: dict(ndr_f_to_s=value, ndr_s_to_o=1.0, sdr_f_to_s=value, sdr_s_to_o=1.0) for key, value in coeffs.items()},
         ),
     )
     before = np.asarray([[10.0], [10.0], [10.0]])

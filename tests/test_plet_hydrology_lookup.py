@@ -1,3 +1,5 @@
+"""Regression tests for PLET hydrology lookup."""
+
 from __future__ import annotations
 
 import logging
@@ -5,9 +7,9 @@ import logging
 import pandas as pd
 import pytest
 
-from src.input_config import _load_plet_hydrology_lookup, _load_plet_parameter_table
-from src.plet_rusle import plet_hydrology_from_classifications
-from src.input_validation import validate_plet_input_table
+from basin_bmp_sim.config.annual.plet_rusle import _load_plet_hydrology_lookup, _load_plet_parameter_table
+from basin_bmp_sim.config.annual.plet_rusle import plet_hydrology_from_classifications
+from basin_bmp_sim.config.annual.plet_rusle_validation import validate_plet_input_table
 
 PLET_REFERENCE_VALUES = {
     ("urban", "A"): (83.0, 0.360),
@@ -34,6 +36,13 @@ PLET_REFERENCE_VALUES = {
 
 
 def _write_reference_lookup(path) -> None:
+    """Write reference lookup for this regression.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Filesystem location read or written by the helper.
+    """
     rows = []
     for (land_cover, hsg), (cn, infiltration_fraction) in PLET_REFERENCE_VALUES.items():
         rows.append({"land_cover": land_cover, "hsg": hsg, "parameter": "cn", "value": cn})
@@ -52,6 +61,17 @@ def _write_reference_lookup(path) -> None:
 def test_lookup_matches_supplied_reference_values(
     classification: tuple[str, str], expected: tuple[float, float], tmp_path
 ) -> None:
+    """Verify lookup matches supplied reference values.
+
+    Parameters
+    ----------
+    classification : tuple[str, str]
+        Classification selected by the parameterized test.
+    expected : tuple[float, float]
+        Expected result for this parameterized case.
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     lookup_path = tmp_path / "hydrology.csv"
     _write_reference_lookup(lookup_path)
     land_cover, hsg = classification
@@ -62,11 +82,19 @@ def test_lookup_matches_supplied_reference_values(
 
 
 def test_hydrology_helper_requires_explicit_user_lookup() -> None:
+    """Verify hydrology helper requires explicit user lookup."""
     with pytest.raises(TypeError):
         plet_hydrology_from_classifications("cropland", "B")
 
 
 def test_hydrology_helper_uses_user_supplied_values(tmp_path) -> None:
+    """Verify hydrology helper uses user supplied values.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     lookup_path = tmp_path / "custom_hydrology.csv"
     pd.DataFrame(
         [
@@ -88,6 +116,7 @@ def test_hydrology_helper_uses_user_supplied_values(tmp_path) -> None:
     assert resolved["infiltration_fraction"] == pytest.approx(0.41)
 
 def test_plet_table_requires_land_cover_and_hsg_for_each_parcel() -> None:
+    """Verify PLET table requires land cover and hsg for each parcel."""
     table = pd.DataFrame({"pid": ["*", "*"], "parameter": ["annual_precip_in", "land_cover"], "value": [42.0, "cropland"]})
     with pytest.raises(ValueError, match="missing required classifications.*hsg"):
         validate_plet_input_table(table, ["p1"])
@@ -95,12 +124,26 @@ def test_plet_table_requires_land_cover_and_hsg_for_each_parcel() -> None:
 
 @pytest.mark.parametrize("parameter", ["cn", "curve_number", "infiltration_fraction"])
 def test_plet_table_rejects_hydrology_parameters_in_parcel_table(parameter: str) -> None:
+    """Verify PLET table rejects hydrology parameters in parcel table.
+
+    Parameters
+    ----------
+    parameter : str
+        Scientific or configuration parameter selected for the test.
+    """
     table = pd.DataFrame({"pid": [None, None, None], "parameter": ["land_cover", "hsg", parameter], "value": ["cropland", "B", 78.0]})
     with pytest.raises(ValueError, match="input_curve_number"):
         validate_plet_input_table(table, ["p1"])
 
 
 def test_plet_parameter_loader_accepts_string_classifications(tmp_path) -> None:
+    """Verify PLET parameter loader accepts string classifications.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     input_path = tmp_path / "plet_inputs.csv"
     pd.DataFrame({
         "pid": [None, None, None],
@@ -116,6 +159,13 @@ def test_plet_parameter_loader_accepts_string_classifications(tmp_path) -> None:
 
 
 def test_hydrology_lookup_requires_both_parameters_for_every_pair(tmp_path) -> None:
+    """Verify hydrology lookup requires both parameters for every pair.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     path = tmp_path / "hydrology.csv"
     _write_reference_lookup(path)
     table = pd.read_csv(path).iloc[:-1]
@@ -125,5 +175,12 @@ def test_hydrology_lookup_requires_both_parameters_for_every_pair(tmp_path) -> N
 
 
 def test_feedlot_is_rejected_because_plet_requires_percent_paved(tmp_path) -> None:
+    """Verify feedlot is rejected because PLET requires percent paved.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated temporary directory provided by pytest.
+    """
     with pytest.raises(ValueError, match="Unsupported PLET land_cover"):
         plet_hydrology_from_classifications("feedlot", "B", lookup_path=tmp_path / "unused.csv")

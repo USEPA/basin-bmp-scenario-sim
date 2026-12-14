@@ -85,6 +85,21 @@ def _json_get(url: str, params: dict, *, timeout: float = 12) -> dict:
     4xx errors other than HTTP 429 are not retried because they typically
     indicate an invalid query. A repeated 500 is a service error, not proof
     that the queried resolution has no coverage.
+
+    Parameters
+    ----------
+    url : str
+        HTTP service or download URL contacted by the operation.
+    params : dict
+        HTTP query parameters sent to the selected discovery service.
+    timeout : float
+        Network timeout in seconds.
+
+    Returns
+    -------
+    dict
+        Decoded JSON response object after any retryable discovery failure
+        has been handled.
     """
     query = urllib.parse.urlencode(params)
     request = urllib.request.Request(
@@ -129,12 +144,29 @@ class CoverageMap(dict):
     """
 
     def __init__(self):
+        """Initialize the resolution-coverage mapping and diagnostics."""
         super().__init__()
         self.sources: dict[str, str] = {}
         self.errors: dict[str, str] = {}
 
 
 def _metric_aoi(parcels: gpd.GeoDataFrame, buffer_m: float):
+    """Construct a buffered study footprint in a metric CRS.
+
+    Parameters
+    ----------
+    parcels : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    buffer_m : float
+        Distance in metres by which the parcel footprint is buffered.
+
+    Returns
+    -------
+    tuple
+        Buffered metric footprint, corresponding WGS84 footprint and metric
+        CRS.
+    """
     if parcels.crs is None:
         raise ValueError("Parcel file lacks a CRS; define its CRS before querying USGS.")
     utm = parcels.estimate_utm_crs()
@@ -152,7 +184,23 @@ def _metric_aoi(parcels: gpd.GeoDataFrame, buffer_m: float):
 
 
 def _index_coverage(layer: int, aoi_geographic, *, index_url: str = INDEX_URL) -> float:
-    """Compute fraction of the *entire* buffered AOI covered by indexed polygons."""
+    """Compute fraction of the *entire* buffered AOI covered by indexed polygons.
+
+    Parameters
+    ----------
+    layer : int
+        ArcGIS feature-layer identifier for the requested 3DEP resolution.
+    aoi_geographic : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+    index_url : str
+        HTTP service or download URL contacted by the operation.
+
+    Returns
+    -------
+    float
+        Fraction of the complete buffered AOI covered by indexed product
+        polygons, bounded to [0, 1].
+    """
     bbox = aoi_geographic.bounds
     params = {
         "f": "geojson", "where": "1=1", "geometry": ",".join(map(str, bbox)),
@@ -198,13 +246,39 @@ _AVAILABILITY_WORKERS = 4
 
 
 def _coverage_cache_key(aoi_geo) -> str:
-    """Key on the exact buffered AOI and configured resolution sources."""
+    """Key on the exact buffered AOI and configured resolution sources.
+
+    Parameters
+    ----------
+    aoi_geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    str
+        SHA-256 key binding the exact AOI and configured resolution sources.
+    """
     specs = [(r.key, r.index_url, r.index_layer, r.dataset) for r in RESOLUTIONS]
     material = aoi_geo.wkb + json.dumps(specs, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(material).hexdigest()
 
 
 def _read_coverage_cache(path: Path | None, key: str) -> dict:
+    """Read matching, sufficiently recent resolution-coverage evidence.
+
+    Parameters
+    ----------
+    path : Path | None
+        Coverage-cache JSON path; None disables cache reads.
+    key : str
+        Stable mapping key used to retrieve or update the stored value.
+
+    Returns
+    -------
+    dict
+        Cached coverage evidence, or an empty mapping when absent, stale or
+        mismatched.
+    """
     if path is None or not path.is_file():
         return {}
     try:
@@ -219,6 +293,18 @@ def _read_coverage_cache(path: Path | None, key: str) -> dict:
 
 
 def _write_coverage_cache(path: Path | None, key: str, results: dict) -> None:
+    """Atomically record resolution-coverage evidence for reuse.
+
+    Parameters
+    ----------
+    path : Path | None
+        Coverage-cache JSON destination; None disables cache writes.
+    key : str
+        Stable mapping key used to retrieve or update the stored value.
+    results : dict
+        Coverage fractions and source diagnostics to persist for each
+        resolution.
+    """
     if path is None or not results:
         return
     # Atomic replacement avoids leaving truncated JSON after interruption.
@@ -239,7 +325,21 @@ def _write_coverage_cache(path: Path | None, key: str, results: dict) -> None:
 
 
 def _query_one_resolution(res: Resolution, geo):
-    """Independent index + catalog fallback; service errors are never 'no data'."""
+    """Independent index + catalog fallback; service errors are never 'no data'.
+
+    Parameters
+    ----------
+    res : Resolution
+        3DEP resolution definition used for service discovery and download.
+    geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    tuple
+        Coverage fraction, evidence source and optional error; the fraction
+        is None when both discovery services fail.
+    """
     try:
         return (_index_coverage(res.index_layer, geo, index_url=res.index_url),
                 "index", None)
@@ -264,6 +364,27 @@ def check_resolutions(parcels: gpd.GeoDataFrame, *, buffer_m: float = 100,
     Results remain exact index polygon coverage or provisional TNMAccess tile
     bounding-box coverage. Unknown service failures cannot become a false NONE.
     Each resolution is independent and the printed order remains stable.
+
+    Parameters
+    ----------
+    parcels : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    buffer_m : float
+        Distance in metres by which the parcel footprint is buffered.
+    cache_dir : Path | None
+        Local directory for downloaded tiles and reusable discovery
+        artifacts.
+    refresh : bool
+        Whether to bypass previously cached availability evidence.
+    only_resolution : str | None
+        Requested 3DEP resolution key, or None to select interactively.
+
+    Returns
+    -------
+    tuple
+        Buffered metric AOI, WGS84 AOI, metric CRS and resolution-coverage
+        evidence.
     """
     if only_resolution is not None and only_resolution not in {r.key for r in RESOLUTIONS}:
         raise ValueError(f"Unsupported USGS DEM resolution: {only_resolution}")
@@ -342,6 +463,14 @@ def check_resolutions(parcels: gpd.GeoDataFrame, *, buffer_m: float = 100,
 
 
 def show_resolutions(coverage: dict[str, float | None]):
+    """Print coverage evidence for each supported DEM resolution.
+
+    Parameters
+    ----------
+    coverage : dict[str, float | None]
+        Available resolutions mapped to full-area coverage fractions or
+        unavailable evidence.
+    """
     print("\nUSGS 3DEP DEM coverage for the entire parcel study area (including buffer):")
     catalog_used = False
     for i, res in enumerate(RESOLUTIONS, 1):
@@ -369,6 +498,24 @@ def show_resolutions(coverage: dict[str, float | None]):
 
 
 def choose_resolution(coverage: dict[str, float], choice: str | None = None, *, input_fn=input) -> Resolution:
+    """Validate a requested resolution or prompt for one with sufficient coverage.
+
+    Parameters
+    ----------
+    coverage : dict[str, float]
+        Available resolutions mapped to full-area coverage fractions or
+        unavailable evidence.
+    choice : str | None
+        Requested 3DEP resolution key, or None to select interactively.
+    input_fn : callable
+        Input function used for interactive resolution selection.
+
+    Returns
+    -------
+    Resolution
+        Requested or interactively selected resolution with acceptable
+        coverage evidence.
+    """
     options = [r for r in RESOLUTIONS
                if coverage.get(r.key) is not None and coverage[r.key] >= 0.999999]
     if not options:
@@ -389,6 +536,19 @@ def choose_resolution(coverage: dict[str, float], choice: str | None = None, *, 
 
 
 def _product_box(product: dict):
+    """Extract a geographic product footprint from catalog metadata.
+
+    Parameters
+    ----------
+    product : dict
+        One TNMAccess catalog product with its footprint and download
+        metadata.
+
+    Returns
+    -------
+    shapely.geometry.base.BaseGeometry or None
+        Geographic catalog footprint, or None for unusable metadata.
+    """
     bounds = product.get("boundingBox") or {}
     try:
         return box(*(float(bounds[k]) for k in ("minX", "minY", "maxX", "maxY")))
@@ -397,7 +557,20 @@ def _product_box(product: dict):
 
 
 def _fetch_catalog_products(res: Resolution, aoi_geo) -> list[dict]:
-    """Get all matching TNMAccess products, including paginated results."""
+    """Get all matching TNMAccess products, including paginated results.
+
+    Parameters
+    ----------
+    res : Resolution
+        3DEP resolution definition used for service discovery and download.
+    aoi_geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    list of dict
+        Catalog product records from all required pages.
+    """
     params = {
         "datasets": res.dataset,
         "bbox": ",".join(map(str, aoi_geo.bounds)),
@@ -422,7 +595,21 @@ def _fetch_catalog_products(res: Resolution, aoi_geo) -> list[dict]:
 
 
 def _usable_product_boxes(products: list[dict], aoi_geo):
-    """Products that have a recognized downloadable raster and usable bounds."""
+    """Products that have a recognized downloadable raster and usable bounds.
+
+    Parameters
+    ----------
+    products : list[dict]
+        TNMAccess catalog products considered for AOI coverage.
+    aoi_geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    list of tuple
+        Downloadable product records paired with usable geographic
+        footprints.
+    """
     allowed = (".tif", ".tiff", ".img", ".zip")
     usable = []
     for item in products:
@@ -444,6 +631,19 @@ def _catalog_coverage(res: Resolution, aoi_geo) -> float:
     This is an independent fallback for failed polygon-index queries. Product
     bounding boxes may include raster NoData; full raster coverage is still
     required and checked after the mosaic has been downloaded.
+
+    Parameters
+    ----------
+    res : Resolution
+        3DEP resolution definition used for service discovery and download.
+    aoi_geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    float
+        Fraction of the AOI covered by downloadable product footprints,
+        bounded to [0, 1].
     """
     products = _fetch_catalog_products(res, aoi_geo)
     boxes = [geom for _, geom in _usable_product_boxes(products, aoi_geo)]
@@ -459,6 +659,19 @@ def query_products(res: Resolution, aoi_geo):
 
     Prefer most recent tiles when footprints overlap, rather than downloading
     many superseded/historical versions of the same geographic tile.
+
+    Parameters
+    ----------
+    res : Resolution
+        3DEP resolution definition used for service discovery and download.
+    aoi_geo : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    list of dict
+        Selected downloadable products covering the full buffered study
+        area.
     """
     products = _fetch_catalog_products(res, aoi_geo)
     usable = _usable_product_boxes(products, aoi_geo)
@@ -487,6 +700,17 @@ def query_products(res: Resolution, aoi_geo):
 
 
 def _download_tile(url: str, destination: Path, *, timeout=90):
+    """Download one DEM tile into the cache using a temporary file.
+
+    Parameters
+    ----------
+    url : str
+        HTTP service or download URL contacted by the operation.
+    destination : Path
+        Destination path at which the completed artifact is published.
+    timeout : float
+        Network timeout in seconds.
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_file() and destination.stat().st_size > 0:
         logging.info("Using cached USGS tile %s", destination.name)
@@ -505,6 +729,22 @@ def _download_tile(url: str, destination: Path, *, timeout=90):
 
 
 def _extract_raster(file_path: Path, cache: Path) -> Path:
+    """Validate and extract a supported DEM raster from a downloaded archive.
+
+    Parameters
+    ----------
+    file_path : Path
+        Downloaded raster or archive to inspect.
+    cache : Path
+        Local directory for downloaded tiles and reusable discovery
+        artifacts.
+
+    Returns
+    -------
+    Path
+        Usable downloaded or extracted raster path, or the directory
+        containing an ArcInfo HDR grid.
+    """
     if file_path.suffix.lower() != ".zip":
         return file_path
     extracted = cache / (file_path.stem + "_unpacked")
@@ -532,7 +772,16 @@ def _extract_raster(file_path: Path, cache: Path) -> Path:
 
 
 def _verify_full_raster_coverage(dem_path: Path, target_geometry):
-    """Reject mosaics containing nodata on any cell intersecting the buffered AOI."""
+    """Reject mosaics containing nodata on any cell intersecting the buffered AOI.
+
+    Parameters
+    ----------
+    dem_path : Path
+        Source elevation raster used for routing and alignment checks.
+    target_geometry : shapely.geometry.base.BaseGeometry
+        Buffered study-area geometry in the raster coordinate reference
+        system.
+    """
     with rasterio.open(dem_path) as dataset:
         # Never report full coverage if the raster itself is spatially smaller
         # than the parcel AOI (a common one-cell rounding edge case).
@@ -562,7 +811,35 @@ def get_dem_from_usgs(parcels: gpd.GeoDataFrame, *, resolution: str | None,
                       buffer_m: float, cache_dir: Path, max_cells: int,
                       list_only: bool = False, input_fn=input,
                       refresh_availability: bool = False) -> Path | None:
-    """Perform discovery, interactive selection, tile downloads, and mosaic."""
+    """Perform discovery, interactive selection, tile downloads, and mosaic.
+
+    Parameters
+    ----------
+    parcels : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    resolution : str | None
+        Requested 3DEP resolution key, or None to select interactively.
+    buffer_m : float
+        Distance in metres by which the parcel footprint is buffered.
+    cache_dir : Path
+        Local directory for downloaded tiles and reusable discovery
+        artifacts.
+    max_cells : int
+        Maximum permitted mosaic raster cell count.
+    list_only : bool
+        Whether to report availability without downloading a DEM.
+    input_fn : callable
+        Input function used for interactive resolution selection.
+    refresh_availability : bool
+        Whether to bypass previously cached availability evidence.
+
+    Returns
+    -------
+    pathlib.Path or None
+        Coverage-checked projected DEM path, or None when only availability
+        is listed.
+    """
     local, geo, crs, coverage = check_resolutions(
         parcels, buffer_m=buffer_m, cache_dir=cache_dir,
         refresh=refresh_availability,

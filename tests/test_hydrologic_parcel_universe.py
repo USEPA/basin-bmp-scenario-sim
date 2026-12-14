@@ -1,128 +1,148 @@
+"""Regression tests for hydrologic parcel universe."""
+
 from __future__ import annotations
+
+from basin_bmp_sim.bmp_generation.designs import sample_bmp_design
+from basin_bmp_sim.science.annual.state import AnnualResponseState
+from basin_bmp_sim.science.bmp_response.wetland import _simulate_wetland
+from basin_bmp_sim.science.bmp_response.grassed_waterway import _simulate_grassed
 
 import logging
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from src.constants import (
-    CFG_BUFFER_DEPTH_FT,
-    CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS,
-    DATA_AVG_AREA_HA,
-    DATA_AVG_PERIM_M,
+from basin_bmp_sim.config.keys import CFG_BUFFER_DEPTH_FT, CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS
+from basin_bmp_sim.bmp_generation.strategy import BMPStrategy
+from basin_bmp_sim.domain.placement import (
     OUTPUT_BUFFER_AREA,
     OUTPUT_CATCHMENT_RATIO,
     OUTPUT_IMPACTED_PIDS,
     OUTPUT_LINEAR_LENGTH,
     OUTPUT_PORTION_TREATED,
-    OUTPUT_REMOVED,
-    OUTPUT_TREATED,
     OUTPUT_WETLAND_AREA,
 )
-from src.plet_rusle import initialize_plet_rusle_state
-from src.model import Model, _ScenarioContext
+from basin_bmp_sim.science.bmp_response.records import OUTPUT_REMOVED, OUTPUT_TREATED
+from basin_bmp_sim.science.formulations.plet_rusle.baseline import initialize_plet_rusle_state
+from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
+from basin_bmp_sim.science.annual.context import AnnualScientificContext
+from annual_input_fixtures import physical_design_context
 
 
-def _model_with_nonselectable_upstream_parcels() -> Model:
-    """Build a minimal Model whose hydrologic universe is larger than parcel_p."""
-    model = Model.__new__(Model)
-    model.cfg = {}
-    model.data = {DATA_AVG_AREA_HA: 1.0, DATA_AVG_PERIM_M: 100.0}
+def _three_parcel_data(*, host_area=1.0, downstream=None):
+    """Build a landscape with two upstream parcels and one selectable host.
 
-    model.parcel_ids = ["A", "B", "C"]
-    model.pid_to_index = {"A": 0, "B": 1, "C": 2}
-    model.pollutants = ["TN"]
-    model.parcel_area_ha = [1.0, 1.0, 1.0]
-    model.parcel_perim_m = [100.0, 100.0, 100.0]
-    model.parcel_out_oids = [["1"], ["1"], ["1"]]
-    model.parcel_up_idxs = [[], [], [0, 1]]
+    Parameters
+    ----------
+    host_area : float, optional
+        Host area supplied by the fixture or patched caller. Defaults to ``1.0``.
+    downstream : object, optional
+        Downstream supplied by the fixture or patched caller. Defaults to ``None``.
 
-    # Only C may receive a BMP. A and B still exist hydrologically.
-    model.parcel_selection_ids = ["C"]
-    model.parcel_selection_probs = np.asarray([1.0], dtype=float)
-    model.selection_source_idxs = [2]
-
-    model.outlet_oids = ["1"]
-    model.outlet_target_map = {}
-    model.outlet_mean_map = {}
-    model.delivery_coeffs = {}
-    model.bmp_efficiency_stats = {656: [{"surface": {"value": 0.5}}]}
-    model.pollutant_load_rate_stats = [
-        [{"value": 10.0}],
-        [{"value": 10.0}],
-        [{"value": 10.0}],
-    ]
-    model.load_generation = {"mode": "statistical"}
-    model.load_generation_mode = "statistical"
-    model.plet_inputs = None
-    model.rusle_inputs = None
-    model.pollutant_concentrations = None
-    model.groundwater_concentrations = None
-    model.pathway_names = ["surface"]
-    model.pollutant_load_rate_pathway_fractions = {"surface": 1.0}
-    model.pollutant_load_rate_is_aggregate = True
-    model.groundwater_loads = False
-    model.bmp_cps = [656]
-    model.bmp_selection_probs = np.asarray([1.0], dtype=float)
-    return model
+    Returns
+    -------
+    dict
+        Synthetic field values used by the regression.
+    """
+    ids = ["A", "B", "C"]
+    return {
+        "parcels": pd.DataFrame({"pid": ids, "area_ha": [1., 1., host_area], "perim_m": [100.] * 3}),
+        "parcel_out_map": {pid: ["1"] for pid in ids},
+        "parcel_down_map": downstream if downstream is not None else {"A": "C", "B": "C", "C": None},
+        "parcel_p": pd.DataFrame({"pid": ["C"], "probability": [1.]}),
+        "outlet_loc": pd.DataFrame({"oid": ["1"]}),
+        "pollutants": ["TN"],
+        "pathways": ["surface"],
+        "load_generation": {"mode": "statistical"},
+        "pollutant_load_rate_is_aggregate": True,
+        "pollutant_load_rate_pathway_fractions": {"surface": 1.},
+        "pollutant_load_rate": pd.DataFrame({"pid": ids, "pollutant": ["TN"] * 3, "value": [10.] * 3}),
+        "cps": [656],
+        "bmp_eff": pd.DataFrame([{"cps": 656, "pollutant": "TN", "pathway": "surface", "value": .5}]),
+    }
 
 
-def test_shared_payload_separates_hydrologic_and_selection_universes() -> None:
-    model = _model_with_nonselectable_upstream_parcels()
+def _model_with_nonselectable_upstream_parcels(**kwargs):
+    """Prepare annual inputs retaining nonselectable upstream parcels.
 
-    shared = model._shared_payload()
+    Parameters
+    ----------
+    **kwargs : dict
+        Keyword options used to configure the synthetic input or patched call.
 
-    assert shared["parcel_ids"] == ["A", "B", "C"]
-    assert shared["pid_to_index"] == {"A": 0, "B": 1, "C": 2}
-    assert shared["parcel_up_idxs"][2] == [0, 1]
-    assert shared["parcel_selection_ids"] == ["C"]
-    assert shared["selection_source_idxs"].tolist() == [2]
-    assert len(shared["pollutant_load_rate_stats"]) == 3
-    # These lightweight test models do not define optional AFO attributes.
-    assert shared["afo_inputs"] is None
-    assert shared["feedlot_bmp_cps"] == set()
+    Returns
+    -------
+    object
+        Result of the fixture call to ``PreparedAnnualInputs.from_loaded``.
+    """
+    return PreparedAnnualInputs.from_loaded({}, _three_parcel_data(**kwargs), logging.getLogger(__name__))
 
 
+def test_preparation_separates_hydrologic_and_selection_universes() -> None:
+    """Verify preparation separates hydrologic and selection universes."""
+    data = _three_parcel_data()
+    logger = logging.getLogger(__name__)
+    science = PreparedAnnualInputs.from_loaded({}, data, logger)
+    strategy = BMPStrategy({
+        "schema_version": 1, "base_seed": 7, "n_realizations": 1, "max_placements": 1,
+        "practices": [{"cps": 656, "weight": 1}],
+        "parcels": [{"pid": row.pid, "area_ha": row.area_ha, "perim_m": row.perim_m,
+                     "weight": 1, "eligible_cps": [656] if row.pid == "C" else [],
+                     "downstream_pid": data["parcel_down_map"][row.pid]}
+                    for row in data["parcels"].itertuples()],
+    })
+    inventory = strategy.generate(1, 7)
+    assert tuple(science.parcel_ids) == ("A", "B", "C")
+    assert science.pid_to_index == {"A": 0, "B": 1, "C": 2}
+    assert tuple(science.parcel_up_idxs[2]) == (0, 1)
+    assert inventory["bmp_count"] == 1
+    assert inventory["placements"][0]["pid"] == "C"
+    assert set(strategy._ids) == set(science.parcel_ids)
+    assert len(science.pollutant_load_rate_stats) == 3
+    assert science.afo_inputs is None
+    assert not science.feedlot_bmp_cps
 
-def test_shared_payload_preserves_configured_afo_state() -> None:
-    """The optional defaults must not erase real AFO inputs."""
-    model = _model_with_nonselectable_upstream_parcels()
-    afo_inputs = {"operations": [{"afo_id": "farm-1", "pid": "A"}]}
-    model.afo_inputs = afo_inputs
-    model.feedlot_bmp_cps = {341, 342}
 
-    shared = model._shared_payload()
-
-    assert shared["afo_inputs"] is afo_inputs
-    assert shared["feedlot_bmp_cps"] == {341, 342}
+def test_preparation_preserves_configured_afo_state() -> None:
+    """Verify preparation preserves configured AFO state."""
+    data = _three_parcel_data()
+    data["afo_inputs"] = {"operations": [{"afo_id": "farm-1", "pid": "A"}]}
+    data["feedlot_bmp_cps"] = [341, 342]
+    science = PreparedAnnualInputs.from_loaded({}, data, logging.getLogger(__name__))
+    assert science.afo_inputs == data["afo_inputs"]
+    assert science.feedlot_bmp_cps == {341, 342}
 
 
 def test_wetland_treats_nonselectable_upstream_parcels() -> None:
+    """Verify wetland treats nonselectable upstream parcels."""
     model = _model_with_nonselectable_upstream_parcels()
-    shared = model._shared_payload()
     logger = logging.getLogger("test_element18_wetland")
-    ctx = _ScenarioContext({}, shared, logger, seed=1)
+    ctx = AnnualScientificContext({}, model, logger, rng=np.random.default_rng(1), scientific_seed=1)
 
     # Force a 1-ha wetland with a 2:1 catchment ratio, requiring all three
     # 1-ha hydrologic parcels (C plus nonselectable A and B).
     draws = iter([1.0, 2.0])
-    ctx._sample_from_stats = lambda stats, kind=None: next(draws)
+    physical = physical_design_context(model, {}, logger, lambda stats, kind=None: next(draws))
 
     load_rates = np.full((3, 1), 10.0, dtype=float)
-    ctx.current_pathway_load_rates = np.full((3, 1, 1), 10.0, dtype=float)
+    response_state = AnnualResponseState(pathway_load_rates=np.full((3, 1, 1), 10.0, dtype=float))
     bmp_rec = {}
     bmp_outputs = {
         OUTPUT_TREATED: np.zeros(1, dtype=float),
         OUTPUT_REMOVED: np.zeros(1, dtype=float),
     }
 
-    ctx._simulate_wetland(
+    design = sample_bmp_design(physical, 2, 656)
+    _simulate_wetland(ctx,
         2,
         [{"surface": 0.5}],
         load_rates,
         bmp_rec,
         bmp_outputs,
+        design=design,
+        response_state=response_state,
     )
 
     assert bmp_rec[OUTPUT_IMPACTED_PIDS] == "C,A,B"
@@ -132,12 +152,14 @@ def test_wetland_treats_nonselectable_upstream_parcels() -> None:
 
 
 def test_deterministic_wetland_design_uses_only_selected_parcel() -> None:
-    model = _model_with_nonselectable_upstream_parcels()
-    model.cfg = {CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS: True}
-    model.parcel_area_ha[2] = 2.0
-    ctx = _ScenarioContext(model.cfg, model._shared_payload(), logging.getLogger("test_fixed_wetland"), seed=1)
-    ctx._sample_from_stats = lambda *args, **kwargs: pytest.fail("design must not be sampled")
-    ctx.current_pathway_load_rates = np.full((3, 1, 1), 10.0, dtype=float)
+    """Verify deterministic wetland design uses only selected parcel."""
+    model = _model_with_nonselectable_upstream_parcels(host_area=2.)
+    cfg = {CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS: True}
+    ctx = AnnualScientificContext(cfg, model, logging.getLogger("test_fixed_wetland"), rng=np.random.default_rng(1), scientific_seed=1)
+    physical = physical_design_context(
+        model, cfg, ctx.logger, lambda *args, **kwargs: pytest.fail("design must not be sampled"),
+    )
+    response_state = AnnualResponseState(pathway_load_rates=np.full((3, 1, 1), 10.0, dtype=float))
     load_rates = np.full((3, 1), 10.0, dtype=float)
     record = {}
     outputs = {
@@ -145,7 +167,9 @@ def test_deterministic_wetland_design_uses_only_selected_parcel() -> None:
         OUTPUT_REMOVED: np.zeros(1, dtype=float),
     }
 
-    ctx._simulate_wetland(2, [{"surface": 0.5}], load_rates, record, outputs)
+    design = sample_bmp_design(physical, 2, 656)
+    _simulate_wetland(ctx, 2, [{"surface": 0.5}], load_rates, record, outputs,
+                      design=design, response_state=response_state)
 
     assert record[OUTPUT_WETLAND_AREA] == pytest.approx(0.4)
     assert record[OUTPUT_CATCHMENT_RATIO] == pytest.approx(4.0)
@@ -165,23 +189,48 @@ def test_deterministic_wetland_design_uses_only_selected_parcel() -> None:
 def test_grassed_design_respects_config(
     deterministic, draws, length_fraction, treated_fraction
 ) -> None:
-    model = _model_with_nonselectable_upstream_parcels()
-    model.cfg = {
+    """Verify grassed design respects config.
+
+    Parameters
+    ----------
+    deterministic : bool
+        Deterministic selected by the parameterized test.
+    draws : list
+        Draws selected by the parameterized test.
+    length_fraction : float
+        Length fraction selected by the parameterized test.
+    treated_fraction : float
+        Fraction of parcel area treated by the synthetic placement.
+    """
+    model = _model_with_nonselectable_upstream_parcels(host_area=2.)
+    cfg = {
         CFG_DETERMINISTIC_BMP_DESIGN_PARAMETERS: deterministic,
         CFG_BUFFER_DEPTH_FT: 35.0,
     }
-    model.parcel_area_ha[2] = 2.0
-    model.parcel_perim_m[2] = 100.0
-    ctx = _ScenarioContext(model.cfg, model._shared_payload(), logging.getLogger("test_grassed_design"), seed=1)
+    ctx = AnnualScientificContext(cfg, model, logging.getLogger("test_grassed_design"), rng=np.random.default_rng(1), scientific_seed=1)
     draw_iter = iter(draws)
     sampled = []
 
     def sample(*args, **kwargs):
+        """Record or supply the deterministic draw requested by the fixture.
+
+        Parameters
+        ----------
+        *args : tuple
+            Positional arguments accepted by the fixture or patched callable.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+
+        Returns
+        -------
+        object
+            Result of the fixture call to ``next``.
+        """
         sampled.append(1)
         return next(draw_iter)
 
-    ctx._sample_from_stats = sample
-    ctx.current_pathway_load_rates = np.full((3, 1, 1), 10.0, dtype=float)
+    physical = physical_design_context(model, cfg, ctx.logger, sample)
+    response_state = AnnualResponseState(pathway_load_rates=np.full((3, 1, 1), 10.0, dtype=float))
     load_rates = np.full((3, 1), 10.0, dtype=float)
     record = {}
     outputs = {
@@ -189,7 +238,9 @@ def test_grassed_design_respects_config(
         OUTPUT_REMOVED: np.zeros(1, dtype=float),
     }
 
-    ctx._simulate_grassed(2, [{"surface": 0.5}], load_rates, record, outputs)
+    design = sample_bmp_design(physical, 2, 412)
+    _simulate_grassed(ctx, 2, [{"surface": 0.5}], load_rates, record, outputs,
+                      design=design, response_state=response_state)
 
     assert len(sampled) == len(draws)
     assert record[OUTPUT_LINEAR_LENGTH] == pytest.approx(100.0 * length_fraction)
@@ -200,21 +251,51 @@ def test_grassed_design_respects_config(
 
 
 def test_plet_initialization_uses_full_hydrologic_parcel_universe(monkeypatch) -> None:
-    import src.plet_rusle as lg
+    """Verify PLET initialization uses full hydrologic parcel universe.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture for temporarily replacing attributes, paths or environment values.
+    """
+    import basin_bmp_sim.science.formulations.plet_rusle.baseline as lg
 
     ctx = SimpleNamespace(
-        parcel_ids=["A", "B", "C"],
-        parcel_selection_ids=["C"],
-        plet_inputs=object(),
-        rusle_inputs=None,
-        pollutant_concentrations=object(),
-        groundwater_concentrations=None,
-        pollutants=["TSS"],
+        inputs=SimpleNamespace(
+            parcel_ids=['A', 'B', 'C'],
+            plet_inputs=object(),
+            rusle_inputs=None,
+            pollutant_concentrations=object(),
+            groundwater_concentrations=None,
+            pollutants=['TSS'],
+            load_generation={"_hydrology_lookup_table": pd.DataFrame([
+                {"land_cover": "cropland", "hsg": "B", "parameter": "cn", "value": 75.0},
+                {"land_cover": "cropland", "hsg": "B", "parameter": "infiltration_fraction", "value": 0.2},
+            ])},
+        ),
     )
 
     seen_parameter_calls = []
 
     def fake_sample_parameter_table(_ctx, _table, parcel_ids, *, cache_prefix):
+        """Simulate sample parameter table for this regression.
+
+        Parameters
+        ----------
+        _ctx : object
+            Ctx supplied by the fixture or patched caller.
+        _table : object
+            Table supplied by the fixture or patched caller.
+        parcel_ids : object
+            Parcel ids supplied by the fixture or patched caller.
+        cache_prefix : object
+            Cache prefix supplied by the fixture or patched caller.
+
+        Returns
+        -------
+        list
+            Response supplied by the fixture for this regression.
+        """
         ids = list(parcel_ids)
         seen_parameter_calls.append((cache_prefix, ids))
         if cache_prefix == "plet":
@@ -231,9 +312,27 @@ def test_plet_initialization_uses_full_hydrologic_parcel_universe(monkeypatch) -
             ]
         return [{} for _ in ids]
 
-    def fake_sample_concentrations(_ctx, table, parcel_ids):
+    def fake_sample_concentrations(_ctx, table, parcel_ids, **kwargs):
+        """Simulate sample concentrations for this regression.
+
+        Parameters
+        ----------
+        _ctx : object
+            Ctx supplied by the fixture or patched caller.
+        table : str
+            Table name requested by the reader or writer.
+        parcel_ids : object
+            Parcel ids supplied by the fixture or patched caller.
+        **kwargs : dict
+            Keyword options used to configure the synthetic input or patched call.
+
+        Returns
+        -------
+        list
+            Response supplied by the fixture for this regression.
+        """
         ids = list(parcel_ids)
-        if table is ctx.pollutant_concentrations:
+        if table is ctx.inputs.pollutant_concentrations:
             return [{"TSS": 1.0} for _ in ids]
         return [{} for _ in ids]
 

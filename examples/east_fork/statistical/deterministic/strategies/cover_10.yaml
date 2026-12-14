@@ -1,0 +1,17 @@
+# Reusable physical implementation strategy; costs in local CSV.
+schema_version: 1
+base_seed: 42
+n_realizations: 12
+max_placements: 10
+practices:
+- cps: 340
+  weight: 1
+parcel_source:
+  path: ../parcels.gpkg
+  parcel_table: parcels
+  domain_path: ../domain.gpkg
+  weight_table: input_selection_weight
+  downstream_table: parcel_down
+  eligibility_table: field_eligibility_cover
+deterministic_design: true
+cost_table: ../bmp_cost.csv

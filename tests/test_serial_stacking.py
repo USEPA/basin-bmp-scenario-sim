@@ -1,3 +1,5 @@
+"""Regression tests for serial stacking."""
+
 import math
 
 
@@ -15,11 +17,26 @@ def apply_efficiency(current_load, treated_fraction, efficiency):
 
     It is used here as a behavioral contract test for the model's stated
     assumptions, especially that later BMPs act on the current remaining load.
+
+    Parameters
+    ----------
+    current_load : object
+        Current load supplied by the fixture or patched caller.
+    treated_fraction : float
+        Fraction of parcel area treated by the synthetic placement.
+    efficiency : object
+        Efficiency supplied by the fixture or patched caller.
+
+    Returns
+    -------
+    object
+        Response supplied by the fixture for this regression.
     """
     return current_load * (1.0 - treated_fraction * efficiency)
 
 
 def test_two_full_50_percent_reductions_produce_75_percent_total_reduction():
+    """Verify two full 50 percent reductions produce 75 percent total reduction."""
     load0 = 100.0
 
     load1 = apply_efficiency(load0, treated_fraction=1.0, efficiency=0.50)
@@ -30,6 +47,7 @@ def test_two_full_50_percent_reductions_produce_75_percent_total_reduction():
 
 
 def test_second_bmp_acts_on_remaining_load_not_original_load():
+    """Verify second BMP acts on remaining load not original load."""
     load0 = 100.0
 
     load_after_first = apply_efficiency(load0, treated_fraction=1.0, efficiency=0.40)
@@ -43,6 +61,7 @@ def test_second_bmp_acts_on_remaining_load_not_original_load():
 
 
 def test_partial_treatment_fraction_reduces_only_treated_portion():
+    """Verify partial treatment fraction reduces only treated portion."""
     load0 = 100.0
 
     load1 = apply_efficiency(load0, treated_fraction=0.50, efficiency=0.40)
@@ -52,6 +71,7 @@ def test_partial_treatment_fraction_reduces_only_treated_portion():
 
 
 def test_negative_efficiency_increases_load():
+    """Verify negative efficiency increases load."""
     load0 = 100.0
 
     load1 = apply_efficiency(load0, treated_fraction=1.0, efficiency=-0.20)
@@ -60,6 +80,7 @@ def test_negative_efficiency_increases_load():
 
 
 def test_failure_adjusted_efficiency_scales_effect_before_application():
+    """Verify failure adjusted efficiency scales effect before application."""
     load0 = 100.0
     sampled_efficiency = 0.50
     failure_reduction = 0.25
@@ -73,6 +94,7 @@ def test_failure_adjusted_efficiency_scales_effect_before_application():
 
 
 def test_serial_stacking_with_failure_then_normal_application():
+    """Verify serial stacking with failure then normal application."""
     load0 = 100.0
 
     first_eff = 0.50 * 0.25   # failed BMP
@@ -89,6 +111,7 @@ def test_serial_stacking_with_failure_then_normal_application():
 
 
 def test_order_of_serial_application_matches_multiplicative_rule():
+    """Verify order of serial application matches multiplicative rule."""
     load0 = 100.0
 
     eff_a = 0.30

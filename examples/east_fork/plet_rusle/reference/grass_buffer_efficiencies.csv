@@ -1,0 +1,13 @@
+parameterization,bmp_name,pathway,pollutant,value,min,mean,max,units,source_notes
+deterministic,Buffer - Grass (35ft wide),Surface,TN,0.34,,,,fraction,USEPA 2010
+deterministic,Buffer - Grass (35ft wide),Subsurface,TN,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
+deterministic,Buffer - Grass (35ft wide),Surface,TP,0.44,,,,fraction,USEPA 2010
+deterministic,Buffer - Grass (35ft wide),Subsurface,TP,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
+deterministic,Buffer - Grass (35ft wide),Surface,TSS,0.53,,,,fraction,USEPA 2010
+deterministic,Buffer - Grass (35ft wide),Subsurface,TSS,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
+stochastic,Buffer - Grass (35ft wide),Surface,TN,,0.13,0.34,0.46,fraction,USEPA 2010
+stochastic,Buffer - Grass (35ft wide),Subsurface,TN,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
+stochastic,Buffer - Grass (35ft wide),Surface,TP,,0.30,0.44,0.47,fraction,USEPA 2010
+stochastic,Buffer - Grass (35ft wide),Subsurface,TP,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****
+stochastic,Buffer - Grass (35ft wide),Surface,TSS,,0.40,0.53,0.60,fraction,USEPA 2010
+stochastic,Buffer - Grass (35ft wide),Subsurface,TSS,0.0,,,,fraction,**** BMP impacts on subsurface pollutants is not simulated in PLET mode ****

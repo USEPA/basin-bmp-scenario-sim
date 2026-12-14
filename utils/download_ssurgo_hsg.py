@@ -69,7 +69,7 @@ Examples
 
 Dependencies
 ------------
-    pip install geopandas pyogrio shapely requests
+    From the repository root, run python -m pip install -e .
 """
 
 from __future__ import annotations
@@ -105,6 +105,13 @@ HSG_ALL_FIELD = "hsg_all"
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line options for SSURGO soil preparation.
+
+    Returns
+    -------
+    argparse.Namespace
+        Validated argument values for the command-line workflow.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Dissolve polygon features in a GeoPackage into a domain, "
@@ -184,7 +191,19 @@ def parse_args() -> argparse.Namespace:
 
 
 def polygonal_part(geom):
-    """Return only polygonal area from a geometry, or None."""
+    """Return only polygonal area from a geometry, or None.
+
+    Parameters
+    ----------
+    geom : shapely.geometry.base.BaseGeometry
+        Geometry to inspect or transform.
+
+    Returns
+    -------
+    shapely.geometry.Polygon or shapely.geometry.MultiPolygon or None
+        Polygonal component of the supplied geometry, or None if no area
+        remains.
+    """
     if geom is None or geom.is_empty:
         return None
 
@@ -214,7 +233,19 @@ def polygonal_part(geom):
 
 
 def as_multipolygon(geom):
-    """Normalize a polygonal geometry to MultiPolygon."""
+    """Normalize a polygonal geometry to MultiPolygon.
+
+    Parameters
+    ----------
+    geom : shapely.geometry.base.BaseGeometry
+        Geometry to inspect or transform.
+
+    Returns
+    -------
+    shapely.geometry.MultiPolygon or None
+        Multipolygon representation, or None for an empty/nonpolygonal
+        input.
+    """
     geom = polygonal_part(geom)
     if geom is None or geom.is_empty:
         return None
@@ -224,8 +255,12 @@ def as_multipolygon(geom):
 
 
 def build_domain(gpkg: Path):
-    """
-    Read every spatial layer and dissolve all valid polygonal features.
+    """Read every spatial layer and dissolve all valid polygonal features.
+
+    Parameters
+    ----------
+    gpkg : Path
+        Input GeoPackage whose polygonal layers define the download domain.
 
     Returns
     -------
@@ -301,6 +336,13 @@ def build_domain(gpkg: Path):
 
 
 def make_session() -> requests.Session:
+    """Create the retry-enabled HTTP session for SSURGO requests.
+
+    Returns
+    -------
+    requests.Session
+        HTTP session configured for retryable soil-service requests.
+    """
     retry = Retry(
         total=4,
         connect=4,
@@ -328,7 +370,20 @@ def make_session() -> requests.Session:
 
 
 def iter_tiles(domain_wgs84, tile_degrees: float):
-    """Yield WGS84 bounding boxes that intersect the domain."""
+    """Yield WGS84 bounding boxes that intersect the domain.
+
+    Parameters
+    ----------
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+    tile_degrees : float
+        Width and height of geographic request tiles in degrees.
+
+    Yields
+    ------
+    tuple of float
+        WGS84 bounds of each request tile intersecting the study domain.
+    """
     if tile_degrees <= 0:
         raise ValueError("--tile-degrees must be greater than zero.")
 
@@ -359,6 +414,23 @@ def download_wfs_tile(
     bbox_tuple,
     timeout: int,
 ) -> gpd.GeoDataFrame:
+    """Download and decode one soil-feature tile from the WFS service.
+
+    Parameters
+    ----------
+    session : requests.Session
+        HTTP session configured for the soil service.
+    bbox_tuple : tuple of float
+        West, south, east and north bounds of one WGS84 request tile.
+    timeout : int
+        Network timeout in seconds.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Downloaded soil features in WGS84, possibly empty when the tile has
+        no features.
+    """
     minx, miny, maxx, maxy = bbox_tuple
 
     params = {
@@ -423,7 +495,19 @@ def download_wfs_tile(
 
 
 def normalize_columns(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """Lowercase WFS field names while preserving the geometry column."""
+    """Lowercase WFS field names while preserving the geometry column.
+
+    Parameters
+    ----------
+    gdf : geopandas.GeoDataFrame
+        Downloaded soil polygons with source attribute names to normalize.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Soil frame with normalized attribute names and its active geometry
+        preserved.
+    """
     geometry_name = gdf.geometry.name
     rename = {}
     used = set()
@@ -448,6 +532,22 @@ def normalize_columns(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 
 
 def download_ssurgo(domain_wgs84, tile_degrees: float, timeout: int):
+    """Download and combine soil polygons for the complete study domain.
+
+    Parameters
+    ----------
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+    tile_degrees : float
+        Width and height of geographic request tiles in degrees.
+    timeout : int
+        Network timeout in seconds.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Combined soil polygons downloaded across the tiled study domain.
+    """
     tiles = list(iter_tiles(domain_wgs84, tile_degrees))
     print(f"USDA WFS request tiles: {len(tiles)}")
 
@@ -498,11 +598,40 @@ def download_ssurgo(domain_wgs84, tile_degrees: float, timeout: int):
 
 
 def _swap_xy_geometry(geom):
-    """Swap X/Y coordinates in a Shapely geometry."""
+    """Swap X/Y coordinates in a Shapely geometry.
+
+    Parameters
+    ----------
+    geom : shapely.geometry.base.BaseGeometry
+        Geometry to inspect or transform.
+
+    Returns
+    -------
+    shapely.geometry.base.BaseGeometry
+        Geometry with X and Y exchanged and optional Z coordinates
+        preserved.
+    """
     if geom is None or geom.is_empty:
         return geom
 
     def swapper(x, y, z=None):
+        """Swap geometry X and Y coordinates while preserving optional elevation.
+
+        Parameters
+        ----------
+        x : object
+            Raster column index or geometry X coordinates.
+        y : object
+            Raster row index or geometry Y coordinates.
+        z : object or None
+            Optional geometry Z coordinate, preserved during XY-axis exchange.
+
+        Returns
+        -------
+        tuple
+            Swap geometry X and Y coordinates while preserving optional
+            elevation.
+        """
         if z is None:
             return y, x
         return y, x, z
@@ -514,8 +643,20 @@ def normalize_wfs_axis_order(
     soil: gpd.GeoDataFrame,
     domain_wgs84,
 ) -> gpd.GeoDataFrame:
-    """
-    Detect and repair the WFS 1.1 / EPSG:4326 latitude-longitude axis swap.
+    """Detect and repair the WFS 1.1 / EPSG:4326 latitude-longitude axis swap.
+
+    Parameters
+    ----------
+    soil : gpd.GeoDataFrame
+        Soil polygons with hydrologic-group attributes and a declared CRS.
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Original or X/Y-swapped soil geometries, whichever has the supported
+        overlap with the study domain.
     """
     if soil.empty:
         return soil
@@ -569,6 +710,20 @@ def clip_to_domain(
     soil: gpd.GeoDataFrame,
     domain_wgs84,
 ) -> gpd.GeoDataFrame:
+    """Clip soil polygons to the study-domain geometry.
+
+    Parameters
+    ----------
+    soil : gpd.GeoDataFrame
+        Soil polygons with hydrologic-group attributes and a declared CRS.
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Soil polygons clipped to the domain with a fresh row index.
+    """
     soil = soil.loc[
         soil.geometry.notna()
         & ~soil.geometry.is_empty
@@ -608,12 +763,24 @@ def load_existing_hsg(
     hsg_gpkg: Path,
     domain_wgs84,
 ) -> gpd.GeoDataFrame:
-    """
-    Load and validate an existing whole-domain HSG GeoPackage.
+    """Load and validate an existing whole-domain HSG GeoPackage.
 
     The file must contain the ``ssurgo_hsg`` layer written by this script and
     that layer must contain an ``hsg`` field. Only valid polygonal features
     having positive-area overlap with the current domain are retained.
+
+    Parameters
+    ----------
+    hsg_gpkg : Path
+        Existing whole-domain soil hydrologic-group GeoPackage.
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Validated existing soil polygons in the study-domain coordinate
+        context.
     """
     if not hsg_gpkg.exists():
         raise FileNotFoundError(
@@ -699,6 +866,20 @@ def write_ssurgo_output(
     native_crs,
     soil_wgs84: gpd.GeoDataFrame,
 ):
+    """Write the study domain and soil polygons to a GeoPackage.
+
+    Parameters
+    ----------
+    output : Path
+        Destination artifact path.
+    domain_native : shapely.geometry.base.BaseGeometry
+        Dissolved study-area geometry in its original coordinate reference
+        system.
+    native_crs : pyproj.CRS or equivalent
+        Coordinate reference system used for the projected result.
+    soil_wgs84 : gpd.GeoDataFrame
+        Soil polygons with hydrologic-group attributes and a declared CRS.
+    """
     output.parent.mkdir(parents=True, exist_ok=True)
 
     domain_gdf = gpd.GeoDataFrame(
@@ -725,17 +906,34 @@ def write_ssurgo_output(
 
 
 def _quote_ident(name: str) -> str:
-    """Quote a SQLite identifier."""
+    """Quote a SQLite identifier.
+
+    Parameters
+    ----------
+    name : str
+        SQLite table or column identifier to quote safely.
+
+    Returns
+    -------
+    str
+        Double-quoted SQLite identifier with embedded quotes escaped.
+    """
     return '"' + str(name).replace('"', '""') + '"'
 
 
 def _copy_sqlite_database(source: Path, destination: Path):
-    """
-    Copy a GeoPackage using SQLite's backup API.
+    """Copy a GeoPackage using SQLite's backup API.
 
     This preserves the database contents, including nonspatial tables,
     relationship metadata, indexes, and triggers, and includes committed WAL
     content if the source database happens to be in WAL mode.
+
+    Parameters
+    ----------
+    source : pathlib.Path
+        Existing SQLite/GeoPackage database read through the backup API.
+    destination : Path
+        Destination path at which the completed artifact is published.
     """
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -746,7 +944,20 @@ def _copy_sqlite_database(source: Path, destination: Path):
 
 
 def _primary_key_info(gpkg: Path, layer_name: str):
-    """Return (name, declared SQLite type) for a feature table primary key."""
+    """Return (name, declared SQLite type) for a feature table primary key.
+
+    Parameters
+    ----------
+    gpkg : Path
+        GeoPackage containing the requested feature table.
+    layer_name : str
+        Name of the parcel feature layer in the GeoPackage.
+
+    Returns
+    -------
+    tuple of str
+        Feature primary-key name and declared SQLite type.
+    """
     with sqlite3.connect(gpkg) as conn:
         rows = conn.execute(
             f"PRAGMA table_info({_quote_ident(layer_name)})"
@@ -765,16 +976,40 @@ def _primary_key_info(gpkg: Path, layer_name: str):
 
 
 def _primary_key_column(gpkg: Path, layer_name: str) -> str:
-    """Return the GeoPackage feature table primary-key/FID column name."""
+    """Return the GeoPackage feature table primary-key/FID column name.
+
+    Parameters
+    ----------
+    gpkg : Path
+        GeoPackage containing the requested feature table.
+    layer_name : str
+        Name of the parcel feature layer in the GeoPackage.
+
+    Returns
+    -------
+    str
+        Feature primary-key column name.
+    """
     return _primary_key_info(gpkg, layer_name)[0]
 
 
 def _choose_area_crs(gdf: gpd.GeoDataFrame):
-    """
-    Choose a CRS suitable for comparing intersection areas.
+    """Choose a CRS suitable for comparing intersection areas.
 
     If the parcel CRS is projected, use it. Otherwise estimate a local UTM
     zone, with EPSG:6933 as a global equal-area fallback.
+
+    Parameters
+    ----------
+    gdf : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+
+    Returns
+    -------
+    pyproj.CRS or str
+        Suitable projected CRS, using a local UTM or equal-area fallback
+        when needed.
     """
     if gdf.crs is None:
         raise ValueError("Parcel layer has no CRS.")
@@ -791,7 +1026,19 @@ def _choose_area_crs(gdf: gpd.GeoDataFrame):
 
 
 def _hsg_sort_key(value: str):
-    """Provide a stable, human-friendly ordering of common HSG labels."""
+    """Provide a stable, human-friendly ordering of common HSG labels.
+
+    Parameters
+    ----------
+    value : str
+        Hydrologic soil-group label, including dual groups such as A/D.
+
+    Returns
+    -------
+    tuple of int and str
+        Preferred hydrologic-group order followed by normalized text for
+        stable ties.
+    """
     order = {
         "A": 0,
         "A/D": 1,
@@ -809,9 +1056,20 @@ def _valid_parcel_frame(
     parcel_gpkg: Path,
     layer_name: str,
 ) -> gpd.GeoDataFrame:
-    """
-    Read a parcel feature table with actual GeoPackage FIDs as the index and
-    retain only rows that have valid polygonal area for calculation.
+    """Read polygonal parcel geometry while retaining original GeoPackage IDs.
+
+    Parameters
+    ----------
+    parcel_gpkg : Path
+        Input parcel GeoPackage path.
+    layer_name : str
+        Name of the parcel feature layer in the GeoPackage.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Polygonal geometries and their original GeoPackage IDs in the _fid
+        column; nonspatial or empty layers yield an empty frame.
     """
     gdf = pyogrio.read_dataframe(
         parcel_gpkg,
@@ -862,8 +1120,17 @@ def _parcel_hsg_values(
     soil_wgs84: gpd.GeoDataFrame,
     domain_wgs84,
 ):
-    """
-    Calculate hsg_dom and hsg_all for one polygon feature table.
+    """Calculate hsg_dom and hsg_all for one polygon feature table.
+
+    Parameters
+    ----------
+    parcels : gpd.GeoDataFrame
+        Parcel geometries with a declared CRS and the identifiers required
+        by the operation.
+    soil_wgs84 : gpd.GeoDataFrame
+        Soil polygons with hydrologic-group attributes and a declared CRS.
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
 
     Returns
     -------
@@ -952,7 +1219,19 @@ def _parcel_hsg_values(
 
 
 def _hsg_table_name(layer_name: str) -> str:
-    """Name of the nonspatial HSG table associated with a parcel layer."""
+    """Name of the nonspatial HSG table associated with a parcel layer.
+
+    Parameters
+    ----------
+    layer_name : str
+        Name of the parcel feature layer in the GeoPackage.
+
+    Returns
+    -------
+    str
+        Nonspatial soil-attribute table name associated with the parcel
+        layer.
+    """
     return f"{layer_name}_hsg"
 
 
@@ -962,13 +1241,28 @@ def _create_hsg_attribute_table(
     pk_col: str,
     pk_type: str,
 ):
-    """
-    Create a GeoPackage nonspatial attribute table linked one-to-one to a
+    """Create a GeoPackage nonspatial attribute table linked one-to-one to a
     spatial parcel feature table by the parcel table's primary key.
 
     The HSG table primary key uses the same column name and values as the
     parcel feature table and also carries a SQLite FOREIGN KEY reference to
     the parcel feature table primary key.
+
+    Parameters
+    ----------
+    conn : sqlite3.Connection
+        Open SQLite connection used for the specified table operation.
+    parcel_layer : str
+        Name of the parcel feature layer in the GeoPackage.
+    pk_col : str
+        Parcel feature-table primary-key column name.
+    pk_type : str
+        SQLite type declared for the parcel primary key.
+
+    Returns
+    -------
+    str
+        Created and registered parcel HSG attribute-table name.
     """
     table_name = _hsg_table_name(parcel_layer)
     table_q = _quote_ident(table_name)
@@ -1039,10 +1333,21 @@ def annotate_parcel_gpkg(
     soil_wgs84: gpd.GeoDataFrame,
     domain_wgs84,
 ):
-    """
-    Create a preserved copy of a parcel GeoPackage and write per-parcel HSG
+    """Create a preserved copy of a parcel GeoPackage and write per-parcel HSG
     results to nonspatial attribute table(s), leaving parcel feature tables
     unchanged.
+
+    Parameters
+    ----------
+    parcel_gpkg : Path
+        Input parcel GeoPackage path.
+    parcel_output : Path
+        Destination for the generated parcel GeoPackage; None selects the
+        documented default.
+    soil_wgs84 : gpd.GeoDataFrame
+        Soil polygons with hydrologic-group attributes and a declared CRS.
+    domain_wgs84 : shapely.geometry.base.BaseGeometry
+        Study-area geometry in WGS84 longitude/latitude coordinates.
     """
     if not parcel_gpkg.exists():
         raise FileNotFoundError(
@@ -1162,6 +1467,15 @@ def annotate_parcel_gpkg(
 
 
 def _prepare_output(path: Path, overwrite: bool):
+    """Validate the output destination and enforce the overwrite policy.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Output path checked against the overwrite policy.
+    overwrite : bool
+        Whether existing output files may be replaced.
+    """
     if path.exists():
         if not overwrite:
             raise FileExistsError(
@@ -1172,6 +1486,14 @@ def _prepare_output(path: Path, overwrite: bool):
 
 
 def main() -> int:
+    """Download or reuse SSURGO soil groups and annotate parcel inputs.
+
+    Returns
+    -------
+    int
+        Zero after soil outputs and any requested parcel annotations are
+        written.
+    """
     args = parse_args()
 
     input_gpkg = args.gpkg.resolve()

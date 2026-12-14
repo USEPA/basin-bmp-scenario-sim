@@ -1,0 +1,40 @@
+schema_version: 1
+evaluation_base_seed: 901
+factory: reference_backend.inventory_demo:create_evaluator
+parameters:
+  parcel_area_ha: {field-A: 8.2, field-B: 4.1}
+  baseline_recharge_mm: 100
+  increment_sd_mm: 0
+metrics:
+  - name: recharge_volume
+    unit: m3
+    spatial_support: study_area
+    location_ids: [basin]
+    temporal_support: illustrative year
+    paired_baseline: true
+  - name: treated_area_proxy
+    unit: ha
+    spatial_support: parcel
+    location_ids: [field-A, field-B]
+    temporal_support: implementation snapshot
+targets:
+  - name: recharge_goal
+    metric: recharge_volume
+    location: basin
+    quantity: change
+    operator: '>='
+    threshold: 100
+experiment:
+  parameter_sets: 3
+  replicates: 1
+  parameter_draws:
+    increment_mm:
+      classification: epistemic
+      distribution: uniform
+      low: 5
+      high: 15
+  sources:
+    - name: bmp_placement
+      classification: mixed
+      scope: realization
+      description: Conditional on the implementation strategy
