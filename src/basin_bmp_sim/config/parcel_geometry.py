@@ -257,7 +257,7 @@ def projected_parcel_dimensions(path, layer, target_crs, *, pid_is_fid):
         from shapely.geometry import shape
         from shapely import transform
     except ImportError as exc:
-        raise ValueError("Geometry-derived dimensions require Fiona, Shapely >= 2.1 and pyproj; install .[annual] or these GIS packages") from exc
+        raise ValueError("Geometry-derived dimensions require Fiona, Shapely >= 2.1 and pyproj. Run `python -m pip install -e .` from the repository root.") from exc
     try:
         crs = CRS.from_user_input(target_crs)
         if not crs.is_projected or len(crs.axis_info) != 2 or any(

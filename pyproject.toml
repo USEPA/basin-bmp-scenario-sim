@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,32 +11,35 @@ requires-python = ">=3.10"
 authors = [
   { name = "USEPA" }
 ]
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["license.md"]
 dependencies = [
   "numpy",
   "pandas>=2.2",
   "pyyaml",
+  "matplotlib>=3.6",
+  "python-calamine",
+  "geopandas>=1.0",
+  "shapely>=2.1",
+  "pyproj",
+  "rasterio",
+  "pyogrio",
+  "fiona",
+  "requests",
+  "urllib3>=1.26",
+  "whitebox>=2.3",
+  # Study benchmarks and regression checks.
+  "psutil",
+  "pytest",
+  "pyarrow",
+  "xlsxwriter",
 ]
-
-[project.optional-dependencies]
-# Bundled annual watershed formulations, geospatial IO and plots.
-annual = [
-  "python-calamine", "geopandas", "shapely>=2.1",
-  "pyproj", "matplotlib>=3.6", "requests", "rasterio", "pyogrio", "fiona",
-]
-reporting = ["matplotlib>=3.6"]
-dev = ["pytest", "pyarrow", "xlsxwriter", "psutil"]
-# For the WhiteboxTools D8 parcel-connectivity builder.
-hydrology = ["whitebox>=2.3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
 python_files = ["test_*.py"]
-
-[tool.setuptools]
-license-files = ["license.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

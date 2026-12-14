@@ -4,7 +4,7 @@ Outlet 1 represents 2,563 parcel sources covering 49,230.36 ha of a 129,457.25 h
 
 ## Reproduce the comparison
 
-Install the annual dependencies, then run the following from the repository root with a new output directory.
+After [installation](../../readme.md#install), run the following from the repository root with a new output directory.
 
 ```bash
 python -m scripts.east_fork_balance outputs/east_fork_balance

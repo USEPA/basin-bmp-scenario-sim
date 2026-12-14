@@ -1,8 +1,8 @@
 """Exercise one wheel in an isolated virtual environment outside the checkout.
 
-Install the wheel's core dependencies before the ``core`` stage, then install
-the same wheel with its reporting extra before the ``reporting`` stage. This
-script does not install packages or synthesize evidence for another platform.
+Install the wheel once. Run the ``core`` and ``reporting`` checks in order in
+that same environment. This script does not install packages or synthesize
+evidence for another platform.
 """
 
 from __future__ import annotations
@@ -22,11 +22,11 @@ from time import perf_counter
 
 
 INSTALLATION_PROBE = r'''
-import base64, csv, hashlib, importlib, importlib.metadata, importlib.util, io, json
+import base64, csv, hashlib, importlib, importlib.metadata, io, json
 from pathlib import Path
 import sys, zipfile
 
-wheel, stage = Path(sys.argv[1]).resolve(strict=True), sys.argv[2]
+wheel = Path(sys.argv[1]).resolve(strict=True)
 prefix = Path(sys.prefix).resolve()
 if sys.prefix == sys.base_prefix or not sys.flags.isolated:
     raise ValueError('Use the isolated interpreter of a virtual environment')
@@ -38,14 +38,13 @@ distribution = importlib.metadata.distribution('basin-bmp-sim')
 direct_url = json.loads(distribution.read_text('direct_url.json') or '{}')
 if direct_url.get('dir_info', {}).get('editable'):
     raise ValueError('Editable project installations are not accepted')
-optional = ['geopandas', 'shapely', 'pyproj', 'rasterio', 'pyogrio', 'fiona',
-            'python_calamine', 'requests', 'pyarrow', 'xlsxwriter', 'bmipy', 'joblib']
-absent = optional + (['matplotlib'] if stage == 'core' else [])
-present = [name for name in absent if importlib.util.find_spec(name) is not None]
-if present:
-    raise ValueError('Unexpected optional dependencies: ' + ', '.join(present))
-if stage == 'reporting' and importlib.util.find_spec('matplotlib') is None:
-    raise ValueError('Install the reporting extra before the reporting stage')
+# Exercise native bindings as well as checking distribution metadata. Importing
+# the Whitebox frontend does not instantiate the tool or download its executable.
+dependencies = ['numpy', 'pandas', 'yaml', 'matplotlib', 'python_calamine',
+                'geopandas', 'shapely', 'pyproj', 'rasterio', 'pyogrio', 'fiona',
+                'requests', 'urllib3', 'whitebox', 'psutil', 'pytest', 'pyarrow', 'xlsxwriter']
+for name in dependencies:
+    importlib.import_module(name)
 origins = {}
 for name in ['basin_bmp_sim', 'reference_backend.inventory_demo']:
     origin = Path(importlib.import_module(name).__file__).resolve()
@@ -90,7 +89,7 @@ if set(commands) != expected_commands:
     raise ValueError('Installed console entry points do not match the package contract')
 print(json.dumps({'wheel_sha256': hashlib.sha256(wheel.read_bytes()).hexdigest(),
  'prefix': str(prefix), 'python': sys.version, 'isolated': bool(sys.flags.isolated),
- 'system_site_packages': False, 'origins': origins, 'absent_optional_roots': absent,
+ 'system_site_packages': False, 'origins': origins, 'imported_dependencies': dependencies,
  'checked_wheel_members': checked, 'console_scripts': commands,
  'versions': {d.metadata['Name']: d.version for d in importlib.metadata.distributions()}}))
 '''
@@ -342,7 +341,7 @@ def completed_host_evidence(directory, wheel, system):
                 raise ValueError('Complete stage receipt does not match its producer, wheel or helper')
         if reporting['core_evidence_sha256'] != file_digest(core_path):
             raise ValueError('Reporting receipt no longer identifies its completed core receipt')
-        for key in ('prefix', 'python', 'origins', 'checked_wheel_members'):
+        for key in ('prefix', 'python', 'origins', 'checked_wheel_members', 'versions'):
             if not core['installation'][key] or core['installation'][key] != reporting['installation'][key]:
                 raise ValueError('Core and reporting used different installed environments')
         if (not isinstance(core['example_sha256'], dict) or not core['example_sha256']
@@ -365,7 +364,7 @@ def verify_stage(stage, example_dir, output_dir, wheel):
     Parameters
     ----------
     stage : str
-        ``core`` before optional plotting installation, or ``reporting`` after it.
+        ``core`` for generation and analysis, then ``reporting`` for plots and portability.
     example_dir : pathlib.Path
         Unmodified repository independent-example directory.
     output_dir : pathlib.Path
@@ -402,11 +401,11 @@ def verify_stage(stage, example_dir, output_dir, wheel):
     copied_hashes = tree_digests(workspace / 'examples/independent')
     if source_hashes != copied_hashes:
         raise ValueError('Copied examples differ from the supplied source directory')
-    probe = run_command([sys.executable, '-I', '-c', INSTALLATION_PROBE, str(artifact), stage],
+    probe = run_command([sys.executable, '-I', '-c', INSTALLATION_PROBE, str(artifact)],
                         workspace, output, commands, stage + '_installation')
     installation = read_json(probe)
     if previous is not None and any(installation[key] != previous['installation'][key]
-                                    for key in ('prefix', 'python', 'origins', 'checked_wheel_members')):
+                                    for key in ('prefix', 'python', 'origins', 'checked_wheel_members', 'versions')):
         raise ValueError('Reporting must use the same installed wheel and interpreter as the core stage')
     run_command([sys.executable, '-I', '-m', 'pip', 'check'], workspace, output, commands, stage + '_pip_check')
     for name in installation['console_scripts']:

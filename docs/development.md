@@ -505,28 +505,22 @@ execution; dynamically constructed import names still require runtime coverage.
 
 ## Contributor checks
 
-Install the scientific, plotting and test dependencies and run the regression
-suite from the repository root.
+From the repository root, install the project and run the regression suite.
+The test that renames a custom GeoPackage layer also calls GDAL’s `ogrinfo`.
+Make it available on `PATH` or in the active Windows environment’s
+`Library/bin` directory before running the full suite.
 
 ```bash
-python -m pip install -e ".[annual,dev]"
-python -m pytest tests
+python -m pip install -e .
+python -m pip check
+python -m pytest tests scripts
 python scripts/check_docstrings.py
 ```
 
-[Package metadata](../pyproject.toml) defines the dependencies for every
-installation. The core supports inventory generation and independent model
-execution. The `annual` extra adds the bundled scientific models, GIS and
-workbook input utilities, and plotting; `reporting` adds plotting alone.
-The `dev` extra supplies pytest, PyArrow and XlsxWriter for the regression
-suite, including Arrow string and Excel workbook cases, and psutil for process
-measurements. The `hydrology` extra adds WhiteboxTools for parcel connectivity
-preparation.
-
-From the repository root, `python -m pip install -r requirements.txt` is an
-equivalent convenience command for the editable `.[annual,dev]` installation.
-[The requirements file](../requirements.txt) delegates to the package metadata
-so dependency declarations have one owner.
+[Package metadata](../pyproject.toml) defines all Python dependencies, including
+the GIS and workbook tools, WhiteboxTools frontend, plotting, process
+measurements and regression tests. The [requirements file](../requirements.txt)
+delegates to the same editable installation.
 
 Every maintained Python module and named function needs a NumPy-style
 docstring, including private and nested helpers, methods, scripts and tests.
@@ -542,11 +536,10 @@ entries; reviewers still need to verify scientific meaning and prose accuracy.
 It also runs through `tests/test_docstring_coverage.py`. To check a subset, use
 `python scripts/check_docstrings.py src/basin_bmp_sim/science`.
 
-For changes confined to the model-independent workflow, a lighter environment
-supports these focused checks.
+For changes confined to the model-independent workflow, run these focused
+checks in the same environment.
 
 ```bash
-python -m pip install -e ".[dev,reporting]"
 python -m pytest tests/test_standalone_generation.py tests/test_streaming_ensemble.py tests/test_study.py tests/test_model_independent_core.py tests/test_independent_model_modes.py tests/test_independent_model_analysis.py
 ```
 
@@ -555,8 +548,8 @@ deterministic and stochastic calculations. They compare serial execution with
 actual spawned participants while blocking the bundled annual stack, and check
 both analysis paths against independently calculated numerical expectations.
 
-With `.[annual,dev]`, check shipped documentation/examples and water-quality
-integration explicitly.
+To check the tutorials and water-quality integration separately, run the
+corresponding tests from the script suite.
 
 ```bash
 python -m pytest scripts/test_documentation.py
@@ -575,8 +568,7 @@ calibration.
 
 ### Measure study execution
 
-With the development dependencies installed, the
-[benchmark script](../scripts/benchmark_study.py) runs the normal study and
+The [benchmark script](../scripts/benchmark_study.py) runs the normal study and
 report commands in separate fresh processes. It uses the supplied study
 unchanged. Start with a small representative workload, then compare runs while
 changing one setting at a time; keep seeds, formulations, inventories,
@@ -626,20 +618,19 @@ The [installed-distribution helper](../scripts/verify_installed_distribution.py)
 copies the independent examples and runs the installed commands in an external
 workspace. It rejects editable installations, inherited system packages and
 project imports outside the new environment. Use the actual wheel filename if
-the project version differs from this example. Complete the core stage before
-installing reporting dependencies:
+the project version differs from this example. Install once, then complete
+both stages in order without changing the environment.
 
 ```bash
 python -I -m pip install dist/basin_bmp_sim-0.1.0-py3-none-any.whl
 python -I scripts/verify_installed_distribution.py core examples/independent ../installed-wheel-evidence --wheel dist/basin_bmp_sim-0.1.0-py3-none-any.whl
-python -I -m pip install "dist/basin_bmp_sim-0.1.0-py3-none-any.whl[reporting]"
 python -I scripts/verify_installed_distribution.py reporting examples/independent ../installed-wheel-evidence --wheel dist/basin_bmp_sim-0.1.0-py3-none-any.whl
 ```
 
-Each stage runs `pip check`, verifies installed wheel member bytes and metadata,
-and preserves command logs. The core stage checks all three scientific modes,
-generated and saved inventory sources, and numerical analysis without plotting
-or annual-model dependencies. The reporting stage runs the original summary
+Each stage imports the Python dependencies, runs `pip check`, verifies
+installed wheel member bytes and metadata, and preserves command logs.
+The core stage checks all three scientific modes, generated and saved
+inventory sources, and numerical analysis. The reporting stage runs the original summary
 study, creates figures and collects the actual host's acceptance/portability
 evidence. Its verification copy changes only `execution.retention` to `detailed`
 and `execution.batch_size` to 2, preserving the 144-evaluation scientific grid.
@@ -649,17 +640,18 @@ as summaries. The original example files remain unchanged.
 `core.json` and `reporting.json` identify successful stages. `logs/` retains
 command output, `workspace/` retains the copied inputs and run artifacts, and
 `evidence/` contains evaluator acceptance and the actual host's portability
-report. Reporting requires the same wheel, helper, interpreter and completed
-core artifacts. A failed stage keeps its logs. For a complete retry, use a fresh
-environment and evidence directory, starting with core dependencies. Reports remain unsigned local
-observations, and absent platform evidence remains absent.
+report. Both stages must use the same wheel, helper, interpreter and
+installed package versions. A failed stage keeps its logs. For a complete
+retry, use a fresh environment and evidence directory. Reports are unsigned
+local observations and apply only to the platform tested.
 
 ### Automated Windows and Linux checks
 
-Run the manually triggered
-[Dependency verification workflow](../.github/workflows/dependency-verification.yml)
-from GitHub Actions on the branch being reviewed. It builds one wheel and gives
-that same artifact, helper and example inputs to fresh Linux and Windows jobs.
+The [Dependency verification workflow](../.github/workflows/dependency-verification.yml)
+runs on pull requests to `main` that change `pyproject.toml`, `requirements.txt`
+or the workflow itself. Once the workflow is on the default branch, you can
+also start it manually from GitHub Actions. It builds one wheel and gives that
+same artifact, helper and example inputs to fresh Linux and Windows jobs.
 The installed-wheel jobs operate outside a checkout. They publish separate host
 artifacts, and a final job validates both completed stage receipts before
 submitting scientific evidence to the existing release gate. A missing or
@@ -677,8 +669,8 @@ result; inspect the actual completed run and its artifacts.
 ## Release evidence
 
 Collect evidence on actual Windows and Linux hosts using matching framework,
-evaluator and study inputs. The independent example requires `.[dev,reporting]`;
-other evaluators also require their scientific dependencies.
+evaluator and study inputs. The default installation supports the independent
+example. External evaluators may require additional scientific dependencies.
 
 ```bash
 python -m basin_bmp_sim.verification.local_verification examples/independent/study.yaml evidence --workers 2

@@ -1,7 +1,7 @@
 # Independent checks of annual pollutant loads
 
 Run the [seven synthetic cases](../../tests/test_independent_science_checks.py)
-from the repository root with the annual dependencies installed.
+from the repository root after [installation](../../readme.md#install).
 
 ```bash
 python -m pytest tests/test_independent_science_checks.py

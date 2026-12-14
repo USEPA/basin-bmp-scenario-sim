@@ -47,6 +47,7 @@ def _receipts(root):
         'wheel_sha256': helper.file_digest(wheel),
         'prefix': 'C:\\verification\\environment',
         'python': 'synthetic Windows interpreter',
+        'versions': {'basin-bmp-sim': '0.1.0', 'matplotlib': '3.8.0'},
         'origins': {'basin_bmp_sim': 'C:\\verification\\environment\\Lib\\site-packages\\basin_bmp_sim\\__init__.py'},
         'checked_wheel_members': {'basin_bmp_sim/__init__.py': 'a' * 64},
     }
@@ -115,7 +116,7 @@ def test_raw_platform_reports_do_not_complete_an_unfinished_stage(tmp_path, inco
     assert helper.completed_host_evidence(host, wheel, 'Windows') is None
 
 
-@pytest.mark.parametrize('changed', ['wheel', 'helper', 'environment', 'inputs', 'producer'])
+@pytest.mark.parametrize('changed', ['wheel', 'helper', 'environment', 'versions', 'inputs', 'producer'])
 def test_completed_receipts_reject_mixed_builds_or_hosts(tmp_path, changed):
     """Reject complete-looking evidence combined from incompatible executions.
 
@@ -133,6 +134,8 @@ def test_completed_receipts_reject_mixed_builds_or_hosts(tmp_path, changed):
         reporting['script_sha256'] = 'c' * 64
     elif changed == 'environment':
         reporting['installation']['origins']['basin_bmp_sim'] = 'C:\\another\\checkout\\src\\basin_bmp_sim\\__init__.py'
+    elif changed == 'versions':
+        reporting['installation']['versions']['matplotlib'] = '3.9.0'
     elif changed == 'inputs':
         reporting['example_sha256']['study.yaml'] = 'd' * 64
     else:
@@ -214,7 +217,7 @@ def test_failed_command_retains_exit_code_and_log(tmp_path):
 
 
 def test_installation_probe_rejects_inherited_system_packages(tmp_path):
-    """Reject an actual venv that could mask missing core dependencies.
+    """Reject an actual venv that could mask missing dependencies.
 
     Parameters
     ----------
@@ -222,12 +225,15 @@ def test_installation_probe_rejects_inherited_system_packages(tmp_path):
         Temporary directory for a disposable venv without pip bootstrapping.
     """
     environment = tmp_path / 'inherited'
-    venv.EnvBuilder(system_site_packages=True, with_pip=False).create(environment)
+    # Match python -m venv. A copied relocatable POSIX interpreter can lose
+    # its standard library before the probe sees the environment settings.
+    venv.EnvBuilder(system_site_packages=True, with_pip=False,
+                    symlinks=os.name != 'nt').create(environment)
     python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     wheel = tmp_path / 'unused.whl'
     wheel.write_bytes(b'Probe must reject the environment before reading this artifact.')
     result = subprocess.run([str(python), '-I', '-c', helper.INSTALLATION_PROBE,
-                             str(wheel), 'core'], capture_output=True, text=True)
+                             str(wheel)], capture_output=True, text=True)
     assert result.returncode != 0
     assert 'Virtual environment must exclude system site packages' in result.stderr
 

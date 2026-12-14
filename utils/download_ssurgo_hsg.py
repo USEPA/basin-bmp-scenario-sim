@@ -69,7 +69,7 @@ Examples
 
 Dependencies
 ------------
-    pip install geopandas pyogrio shapely requests
+    From the repository root, run python -m pip install -e .
 """
 
 from __future__ import annotations

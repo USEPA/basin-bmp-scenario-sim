@@ -11,10 +11,9 @@ If you have any questions or want to read more, check out [EPA's Open Source Sof
 ## Framework and scientific model development
 
 Read the [architecture guide](docs/development.md) before changing
-internal responsibilities. Install with `python -m pip install -e ".[dev]"`
-for core development, or `python -m pip install -e ".[annual,dev]"`
-for bundled water-quality models and their tests. Keep the independent workflow free of
-bundled scientific dependencies. Prefer explicit state ownership and ordinary
+internal responsibilities. From the repository root, run `python -m pip install -e .`
+to install the framework and its test dependencies. Keep independent workflows
+free of imports from the bundled models. Prefer explicit state ownership and ordinary
 functions over unnecessary wrappers. Implement scientific evaluators against
 the documented [evaluation contract](docs/model_integration.md).
 

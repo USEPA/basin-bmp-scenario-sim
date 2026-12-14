@@ -1,6 +1,6 @@
 """Reconcile a matched East Fork inventory and a HUC-scale delivery sensitivity.
 
-Run from the repository root with the annual dependencies installed using
+After installing the project, run from the repository root with
 `python -m scripts.east_fork_balance OUTPUT_DIRECTORY`. All inputs except the
 temporary sensitivity copy come from the distributed examples.
 """

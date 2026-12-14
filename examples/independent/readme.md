@@ -4,7 +4,7 @@
 
 This two-parcel example shows how the framework connects physical BMP implementation to a scientific calculation and its uncertainty. The parcels have different eligible practices, relative selection weights and areas. The generator samples placements and designs, including custom practice code `8001` with a grassed physical design. A small **evaluator**—the model function called for each inventory—then calculates an illustrative recharge response. Its formula and inputs demonstrate the software; they are not a calibrated hydrologic model. The [bundled annual models](../../docs/bundled_models/annual_execution.md) provide the water-quality example.
 
-From the repository root, install with `python -m pip install -e ".[reporting]"`, choose a fresh output directory and run:
+From the repository root, install with `python -m pip install -e .` and run these commands with a fresh output directory.
 
 ```bash
 basin-bmp-run examples/independent/study.yaml outputs/independent_study

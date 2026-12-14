@@ -9,8 +9,8 @@ In both comparisons, **benefit = no-BMP export − scenario export** at outlet
 
 ## Rerun the comparisons
 
-Use two separate checkouts, one for each revision. Install the annual and
-development dependencies in separate environments and run the commands from
+Use two separate checkouts, one for each revision. Install each revision
+in a separate environment and run the commands from
 the root of the indicated checkout. Keep result directories outside the
 checkouts. In this example, `current` and `original` are siblings. The three
 directories `after`, `before` and `comparison` are new siblings of those
@@ -21,17 +21,17 @@ First, in `current`, generate the common inventories using the corrected
 eligibility table and run all four published designs.
 
 ```bash
-python -m pip install -e ".[annual,dev]"
+python -m pip install -e .
 python -m scripts.east_fork_matched ../after/matched
 python -m scripts.east_fork_studies ../after
 ```
 
-Next, in `original`, activate its environment and use the same scripts with
+Next, in `original`, activate its environment and follow that revision’s
+installation instructions for the annual models. Use the same scripts with
 that revision's installed model. The replay file supplies the exact same
 placements, treatment designs, identifiers and booked costs.
 
 ```bash
-python -m pip install -e ".[annual,dev]"
 python ../current/scripts/east_fork_matched.py ../before/matched --replay ../after/matched/inventories.json
 python ../current/scripts/east_fork_studies.py ../before
 ```

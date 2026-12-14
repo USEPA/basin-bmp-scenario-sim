@@ -8,8 +8,9 @@ The model uses these connections for upstream wetland traversal.
 
 ## Commands
 
-Install `python -m pip install -e ".[annual,hydrology]"` for WhiteboxTools, or
-provide an executable with `--whitebox-exe PATH`.
+The [default installation](../../readme.md#install) includes the `whitebox`
+Python package. On first use it may download the WhiteboxTools executable.
+For offline routing, supply a local executable with `--whitebox-exe PATH`.
 
 ```sh
 python utils/create_parcel_down.py parcels.gpkg local_dem.tif

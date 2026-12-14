@@ -1,3 +1,2 @@
-# Run from the repository root: python -m pip install -r requirements.txt
-# Dependency groups are defined in pyproject.toml.
--e .[annual,dev]
+# Install from the repository root. Dependencies are defined in pyproject.toml.
+-e .

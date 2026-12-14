@@ -2,7 +2,7 @@
 
 ## Rebuild and check the distributed packages
 
-From the repository root with the `annual` dependencies installed, choose a new output directory.
+After [installation](../../../readme.md#install), run these commands from the repository root with a new output directory.
 
 ```bash
 python -m utils.rebuild_east_fork_plet outputs/rebuilt_plet

@@ -34,17 +34,21 @@ Both bundled water-quality formulations can use fixed or stochastic scientific i
 
 ## Quick start
 
-From the repository root, use Python 3.10 or later. Choose an installation for the workflow you need:
+### Install
 
-| Workflow | Install command |
-|---|---|
-| Inventory generation, independent evaluation and numerical analysis | `python -m pip install -e .` |
-| Independent tutorial, including figures | `python -m pip install -e ".[reporting]"` |
-| Bundled annual water-quality models, GIS inputs and figures | `python -m pip install -e ".[annual]"` |
+Activate a Python 3.10 or later environment and run this command from the repository root.
 
-East Fork exports and targets cover the modeled parcel sources (38.03% of the domain) and illustrative animal operations. See the [source balance and delivery assumptions](examples/east_fork/delivery.md).
+```bash
+python -m pip install -e .
+```
 
-After installing `.[annual]`, run the small East Fork study in a fresh output directory and report its results:
+This installs all six commands and the Python dependencies for both annual models, inventory generation, GIS and workbook preparation, analysis, figures, benchmarking and tests. The editable install picks up source changes in this checkout. Rerun the command when dependencies change.
+
+Two input preparation tasks use external programs. [Parcel routing](docs/bundled_models/create_parcel_down.md) may download WhiteboxTools on first use. [PLET input preparation](docs/bundled_models/model_overview.md) needs GDAL’s `ogrinfo` only to rename a layer to `parcels`. The bundled studies already include their inputs.
+
+### Run a study
+
+Run the small East Fork study in a fresh output directory and report its results.
 
 ```bash
 basin-bmp-run examples/east_fork/statistical/deterministic/study.yaml outputs/east_fork_smoke
@@ -52,6 +56,8 @@ basin-bmp-report outputs/east_fork_smoke
 ```
 
 The study evaluates three physical inventories for each of two implementation strategies. The run command performs the scientific calculations and saves their results. The report command analyzes those completed results and creates figures. Open `outputs/east_fork_smoke/report/decision_report.json` for numerical summaries and `outputs/east_fork_smoke/report/figures/plot_index.json` for the figure list.
+
+East Fork exports and targets cover the modeled parcel sources (38.03% of the domain) and illustrative animal operations. See the [source balance and delivery assumptions](examples/east_fork/delivery.md).
 
 This example uses `summary` retention. Before a new run, choose `compact` to preserve individual responses for later target or budget questions, or `detailed` to also preserve every evaluated inventory for another scientific evaluation. See the [retention choices](docs/study_execution.md#source-execution-and-retention) before running a larger experiment. To create another report of a completed study with the same settings, use `basin-bmp-report STUDY_DIR --output-dir NEW_REPORT_DIR` with a new report directory.
 

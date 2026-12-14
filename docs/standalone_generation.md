@@ -124,7 +124,7 @@ Attribute ingestion uses standard-library SQLite, including for spatial layers w
 
 ### Polygon measurements and complete landscapes
 
-To derive dimensions from valid polygons/multipolygons, add `geometry_crs: 'EPSG:26916'` using a projected CRS appropriate to the region with metre units. Existing dimension columns are then ignored. Install Fiona, `shapely>=2.1` and pyproj, or `.[annual]`. The loader projects from the declared source CRS and measures planar hectares and metres. It rejects geographic/non-metre targets and invalid geometry rather than repairing them.
+To derive dimensions from valid polygons/multipolygons, add `geometry_crs: 'EPSG:26916'` using a projected CRS appropriate to the region with metre units. Existing dimension columns are then ignored. The loader projects from the declared source CRS and measures planar hectares and metres. It rejects geographic/non-metre targets and invalid geometry rather than repairing them.
 
 For clipping and alignment with a bundled scientific domain, use the shared preparation path.
 
@@ -136,7 +136,7 @@ parcel_source:
   default_eligible_cps: [340]
 ```
 
-This mode requires `.[annual]`, including GeoPandas. The boundary uses its `domain` layer when present, otherwise the default spatial layer. Preparation uses the domain's metric analysis CRS, clips parcels, measures the resulting polygons and drops edges leaving the clipped domain. Source IDs and references are checked before clipping. An explicit downstream table is required even if empty. Omit `geometry_crs` when using `domain_path`. Eligibility and weights still come from the parcel source.
+The boundary uses its `domain` layer when present, otherwise the default spatial layer. Preparation uses the domain's metric analysis CRS, clips parcels, measures the resulting polygons and drops edges leaving the clipped domain. Source IDs and references are checked before clipping. An explicit downstream table is required even if empty. Omit `geometry_crs` when using `domain_path`. Eligibility and weights still come from the parcel source.
 
 The resolved strategy declares `complete_landscape: true`. Inventories receive an order-independent `landscape_sha256` covering normalized IDs, exact numeric areas/perimeters and immediate drainage links. The bundled evaluator checks it before preparing response state. It fingerprints prepared attributes/connectivity, so projection or GIS-library changes affecting dimensions may require regeneration. Inventories without it receive placement-level checks but make no complete-domain assertion. Preserve source GIS for map joins and model inputs.
 
@@ -179,4 +179,4 @@ for realization_id, seed in enumerate(strategy.worker_seeds(), 1):
     validate_inventory(inventory)
 ```
 
-The API validates strategy inputs once and creates fresh state per realization. Direct callers own file immutability and provenance. Use the CLI for its source-change checks. The core installation supports generation, attribute-only GeoPackage ingestion and independent evaluation. Scientific integrations may require their own dependencies. See [model integration](model_integration.md), [bundled model overview](bundled_models/model_overview.md), and the [independent tutorial](../examples/independent/readme.md).
+The API validates strategy inputs once and creates fresh state per realization. Direct callers own file immutability and provenance. Use the CLI for its source-change checks. The [default installation](../readme.md#install) includes GIS support. External scientific models may require additional dependencies. See [model integration](model_integration.md), [bundled model overview](bundled_models/model_overview.md), and the [independent tutorial](../examples/independent/readme.md).

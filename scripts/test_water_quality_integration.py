@@ -2,7 +2,7 @@
 
 These intentionally use the real parcel domain and illustrative scientific
 inputs, so they do not belong to the ordinary synthetic regression suite.
-Run from the repository root with the annual and development extras installed:
+Run from the repository root after installing the project.
     python -m pytest scripts/test_water_quality_integration.py
 """
 from pathlib import Path

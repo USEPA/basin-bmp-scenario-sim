@@ -9,7 +9,7 @@ fixed physical inventory to
 placements in order to the current scientific state. The same evaluation can
 return scalar outlet responses, BMP contributions and detailed scientific tables.
 
-Install the annual dependencies with `python -m pip install -e ".[annual]"`.
+Both formulations are included in the [default installation](../../readme.md#install).
 The [East Fork examples](../../examples/east_fork/readme.md) provide complete
 inputs for both formulations. Use [study execution](../study_execution.md) for
 `basin-bmp-run` and `basin-bmp-report`, and the

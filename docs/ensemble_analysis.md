@@ -170,7 +170,7 @@ For matched contrasts, `basin_bmp_sim.analysis.experiment_analysis.compare_match
 
 ## Plot families and the plot index
 
-Install `.[reporting]`, or `.[annual]` for the bundled models and graphics. The plot index records SVG paths, families, titles, relevant metric/location/strategy information and the decision-report hash. Its `skipped` entries explain omitted plots, including constant retained distributions. A family also requires its configured inputs.
+The plot index records SVG paths, families, titles, relevant metric/location/strategy information and the decision-report hash. Its `skipped` entries explain omitted plots, including constant retained distributions. A family also requires its configured inputs.
 
 By default the report generates every applicable family. Select `plots.kinds`, `plots.metric` and `plots.location` in a study, or render a subset into a new directory:
 

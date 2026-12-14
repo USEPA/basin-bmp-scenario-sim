@@ -11,7 +11,7 @@ independent calculations and Monte Carlo uncertainty in target attainment.
 
 ## Uncertainty-informed water-quality planning tutorial
 
-**Start with the six-evaluation smoke study.** From the repository root, install the model and plotting dependencies with `python -m pip install -e ".[annual]"`. Choose a fresh output directory and run these two commands.
+**Start with the six-evaluation smoke study.** From the repository root, install the project with `python -m pip install -e .`. Choose a fresh output directory and run these two commands.
 
 ```bash
 basin-bmp-run examples/east_fork/statistical/deterministic/study.yaml outputs/east_fork_smoke_study
@@ -115,7 +115,7 @@ All four studies include mass-based loading from illustrative animal feeding ope
 
 The four `formulation.yaml` files contain scientific settings only. Inventory design, selection and costs belong in the strategy inputs; execution and retention belong in the study. PLET/RUSLE also includes an alternative concentration-increment input under `plet_rusle/reference/`; see [alternative AFO configuration](../../docs/bundled_models/animal_feeding_operations.md#bundled-examples-and-inspection).
 
-With the development and annual extras installed, `python -m pytest scripts` checks the example data, eligibility, pathway splits, transport comparison and documentation. It also exercises generated and saved inventory sources through the common database workflow.
+Run `python -m pytest scripts` to check the example data, eligibility, pathway splits, transport comparison and documentation. It also exercises generated and saved inventory sources through the common database workflow.
 
 ## Interpret the example results
 

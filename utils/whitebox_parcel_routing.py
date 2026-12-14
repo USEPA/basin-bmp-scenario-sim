@@ -158,9 +158,8 @@ def run_whitebox_d8(
     sinks; ``fill`` uses FillDepressions. Both generate the default Whitebox
     pointer convention (``esri_pntr=False``). No custom uphill fallback.
 
-    ``exe`` accepts an existing WhiteboxTools executable when the Python
-    frontend is not installed. Without ``exe``, the ``whitebox`` Python
-    frontend must be installed (``python -m pip install whitebox``).
+    Supply ``exe`` to use a local WhiteboxTools executable. Otherwise the
+    installed ``whitebox`` frontend may download it on first use.
 
     Parameters
     ----------
@@ -230,8 +229,8 @@ def run_whitebox_d8(
             from whitebox import WhiteboxTools
         except ImportError as exc:
             raise RuntimeError(
-                'WhiteboxTools is required. Install the Python frontend with '
-                '`python -m pip install whitebox`, or pass --whitebox-exe PATH '
+                'WhiteboxTools is required. Run `python -m pip install -e .` '
+                'from the repository root or pass --whitebox-exe PATH '
                 'to a local whitebox_tools executable.'
             ) from exc
         wbt = WhiteboxTools()

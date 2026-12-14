@@ -1,6 +1,12 @@
 name: Dependency verification
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - requirements.txt
+      - .github/workflows/dependency-verification.yml
 permissions:
   contents: read
 jobs:
@@ -19,7 +25,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.stack.python }}
-      - run: python -m pip install -e ".[annual,dev]" "pandas==${{ matrix.stack.pandas }}.*"
+      # The custom GeoPackage layer test calls GDAL's standalone ogrinfo program.
+      - name: Install GDAL utilities on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gdal-bin
+      - name: Install GDAL utilities on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'gdal'
+          & "$env:CONDA\Scripts\conda.exe" create -y -p $prefix --override-channels -c conda-forge libgdal-core
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$prefix\Library\bin" >> $env:GITHUB_PATH
+      - run: ogrinfo --version
+      - run: python -m pip install -e . "pandas==${{ matrix.stack.pandas }}.*"
       - run: python -m pip check
       - run: python -m pip freeze
       - run: python -m pytest tests scripts --junitxml=test-results.xml
@@ -61,7 +80,7 @@ jobs:
         with:
           name: installed-distribution-inputs
           path: ${{ runner.temp }}/basin-bmp-wheel-inputs
-      - name: Install the core wheel in a fresh environment
+      - name: Install the wheel once and verify both stages
         shell: python
         run: |
           import os
@@ -72,37 +91,13 @@ jobs:
           environment = root / 'basin-bmp-wheel-env'
           subprocess.run([sys.executable, '-m', 'venv', str(environment)], check=True)
           python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-          wheel, = (root / 'basin-bmp-wheel-inputs/dist').glob('*.whl')
+          inputs = root / 'basin-bmp-wheel-inputs'
+          wheel, = (inputs / 'dist').glob('*.whl')
           subprocess.run([str(python), '-I', '-m', 'pip', 'install', str(wheel)], check=True, cwd=root)
-          subprocess.run([str(python), '-I', '-m', 'pip', 'check'], check=True, cwd=root)
-      - name: Verify core commands without scientific or plotting extras
-        shell: python
-        run: |
-          import os
-          from pathlib import Path
-          import subprocess
-          root = Path(os.environ['RUNNER_TEMP'])
-          inputs = root / 'basin-bmp-wheel-inputs'
-          python = root / 'basin-bmp-wheel-env' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-          wheel, = (inputs / 'dist').glob('*.whl')
-          subprocess.run([str(python), '-I', str(inputs / 'scripts/verify_installed_distribution.py'),
-                          'core', str(inputs / 'examples/independent'), str(root / 'basin-bmp-acceptance'),
-                          '--wheel', str(wheel)], check=True, cwd=root)
-      - name: Add reporting and collect actual-host portability evidence
-        shell: python
-        run: |
-          import os
-          from pathlib import Path
-          import subprocess
-          root = Path(os.environ['RUNNER_TEMP'])
-          inputs = root / 'basin-bmp-wheel-inputs'
-          python = root / 'basin-bmp-wheel-env' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-          wheel, = (inputs / 'dist').glob('*.whl')
-          subprocess.run([str(python), '-I', '-m', 'pip', 'install', str(wheel) + '[reporting]'], check=True, cwd=root)
-          subprocess.run([str(python), '-I', '-m', 'pip', 'check'], check=True, cwd=root)
-          subprocess.run([str(python), '-I', str(inputs / 'scripts/verify_installed_distribution.py'),
-                          'reporting', str(inputs / 'examples/independent'), str(root / 'basin-bmp-acceptance'),
-                          '--wheel', str(wheel)], check=True, cwd=root)
+          for stage in ('core', 'reporting'):
+              subprocess.run([str(python), '-I', str(inputs / 'scripts/verify_installed_distribution.py'),
+                              stage, str(inputs / 'examples/independent'), str(root / 'basin-bmp-acceptance'),
+                              '--wheel', str(wheel)], check=True, cwd=root)
       - uses: actions/upload-artifact@v7
         if: always()
         with:

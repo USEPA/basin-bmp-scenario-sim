@@ -9,7 +9,7 @@ basin-bmp-run examples/independent/study.yaml outputs/independent_study
 basin-bmp-report outputs/independent_study
 ```
 
-Use a new or empty run directory. Install `.[reporting]` for figures and `.[annual]` for the bundled annual formulations and GIS preparation. The [independent tutorial](../examples/independent/readme.md) and [East Fork examples](../examples/east_fork/readme.md) provide runnable studies. All commands offer `--help`.
+Use a new or empty run directory. The [default installation](../readme.md#install) includes figures, annual formulations and GIS preparation. The [independent tutorial](../examples/independent/readme.md) and [East Fork examples](../examples/east_fork/readme.md) provide runnable studies. All commands offer `--help`.
 
 ## Configuration roles
 
@@ -153,7 +153,7 @@ With sampled trajectory history, memory scales with prepared strategy/model stat
 
 ## Reporting completed studies
 
-`basin-bmp-report OUTPUT_DIR` requires the completed `study_manifest.json`. It verifies saved configuration, child manifests and retained results, then publishes a report after analysis and plotting succeed. Reporting a copy of the entire completed study is supported with the reporting dependency installed.
+`basin-bmp-report OUTPUT_DIR` requires the completed `study_manifest.json`. It verifies saved configuration, child manifests and retained results, then publishes a report after analysis and plotting succeed. You can also report from a copy of the entire completed study.
 
 | Path within the study | Purpose |
 |---|---|
