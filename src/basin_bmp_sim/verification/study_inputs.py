@@ -88,5 +88,9 @@ def prepare_verification_study(study_path, *, require_parallel_batches=False):
         strategies.append((row['name'], strategy, tuple(ids)))
     return VerificationStudy(
         source, plan, config, assets, inputs, metrics, experiment, tuple(strategies),
-        tuple([Path(__file__).resolve().parents[1], *config_sources, *inputs.values(), external_factory_source(factory)]),
+        tuple([
+            Path(__file__).resolve().parents[1], *config_sources, *inputs.values(),
+            *(Path(member['path']) for files in plan['assets'].values() for member in files),
+            external_factory_source(factory),
+        ]),
     )
