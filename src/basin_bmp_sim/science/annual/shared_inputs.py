@@ -12,6 +12,32 @@ from basin_bmp_sim.science.formulations.plet_rusle.parameters import (
 )
 
 
+def load_group_probability(cfg, mode):
+    """Check the optional sensitivity for statistical rows with a shared draw.
+
+    Parameters
+    ----------
+    cfg : mapping
+        Normalized annual formulation.
+    mode : str
+        Active baseline formulation.
+
+    Returns
+    -------
+    float
+        Probability that a parcel uses its declared group draw. Independent
+        rows never participate. Omitting the setting preserves all groups.
+    """
+    from basin_bmp_sim.common.validation import finite
+
+    if "load_group_probability" not in cfg:
+        return 1.
+    probability = finite(cfg["load_group_probability"], "load_group_probability")
+    if not 0 <= probability <= 1 or mode != "statistical":
+        raise ValueError("load_group_probability requires statistical loads and a probability in [0, 1]")
+    return probability
+
+
 def validate_load_groups(inputs) -> None:
     """Check statistical loads in the same pollutant and pathway as the sampler.
 

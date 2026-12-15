@@ -132,8 +132,10 @@ The positive `increment_sd_mm` enables conditional response variation in this ev
 | `uniform` | Finite `low` and `high`, with increasing bounds. |
 | `normal` | Finite `mean`, positive finite `sd`; the distribution is unbounded. |
 | `discrete` | At least two distinct finite numeric `values`, with equal probability. |
+| `seed` | A named, full-precision unsigned 64-bit integer. |
+| `crossed` | An ordered list of distinct unsigned integer `values` repeated across the other draws. |
 
-These are independent named marginal draws. The runner does not infer correlations, physical bounds or posterior distributions, and does not automatically reject and resample invalid physical values. Use a scientific workflow with a joint sampler for correlated or constrained parameters.
+A [crossed parameter](crossed_parameters.md) lets each map or other factor level face the same set of remaining parameter draws. The [crossed variance analysis](crossed_factor_analysis.md) separates variation among inventories on the same map from variation between maps. Without this factor, the runner makes independent named marginal draws. The runner does not infer correlations, physical bounds or posterior distributions, and does not automatically reject and resample invalid physical values. Use a scientific workflow with a joint sampler for correlated or constrained parameters.
 
 Optional `sources` entries document a unique `name`, `classification`, `scope` and `description`. Classifications are `aleatory`, `epistemic`, `structural` and `mixed`; scopes are `ensemble`, `parameter_set`, `realization`, `region`, `parcel` and `bmp`. This metadata does not execute sampling. The evaluator implements the scientific effects and dependence.
 
@@ -141,7 +143,7 @@ One study uses one evaluation definition. Formulation comparisons use separate e
 
 ## Random streams and reproducibility
 
-Outer draws are keyed by base seed, parameter-set ID and parameter name. Evaluation streams are keyed by base seed, parameter-set ID, inventory ID and replicate ID. They are independent of iteration order and generator/cost streams. A configuration without `experiment` evaluates each selected inventory once using the single-evaluation seed policy.
+Outer draws are keyed by base seed, parameter-set ID and parameter name. When a factor is crossed, its level comes from the ordered list and other draws use the within-level response index in place of the full parameter-set ID. Evaluation streams are keyed by base seed, parameter-set ID, inventory ID and replicate ID. They are independent of iteration order and generator/cost streams. A configuration without `experiment` evaluates each selected inventory once using the single-evaluation seed policy.
 
 Evaluators can use the public helper for finer sampling scopes:
 

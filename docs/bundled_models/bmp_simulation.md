@@ -17,6 +17,13 @@ For current pathway load rate `L`, treated fraction `f` and sampled efficiency
 L_new = L_old × (1 - f × e)
 ```
 
+Here `e` is the effective signed fraction on the design-covered mass.
+For a route configured with [conditional BMP exposure](bmp_exposure.md),
+use `e = exposed fraction × conditional efficiency × performance multiplier`.
+On other routes use the supplied net efficiency with the applicable
+performance multiplier. Apply the failure adjustment once. Bypassed or
+unaffected mass remains on its original pathway.
+
 Efficiency is signed, so negative values increase loading. Statistical mode
 requires an efficiency for every active CPS/pollutant/pathway combination.
 PLET requires correctly labeled `surface` efficiencies. Missing or unusable

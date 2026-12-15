@@ -318,4 +318,10 @@ class PreparedAnnualInputs:
                 f"Prepared lookup tables: parcels={len(parcel_ids)}, "
                 f"pollutants={len(pollutants)}, bmp_types={len(bmp_cps)}"
             )
+            if "pathway_uncertainty" in cfg:
+                from basin_bmp_sim.science.formulations.pathway_uncertainty import validate_pathway_uncertainty
+                validate_pathway_uncertainty(cfg, prepared)
+            if "bmp_exposure" in cfg:
+                from basin_bmp_sim.science.bmp_response.exposure import prepare_exposure
+                prepare_exposure(cfg, prepared, 0)  # Validate identities before the first inventory.
             return prepared

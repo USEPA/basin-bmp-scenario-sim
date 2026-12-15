@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Union
 
+from basin_bmp_sim.common.validation import integer
 from basin_bmp_sim.common.parameter_bounds import (
     FRACTION_DOMAIN,
     validate_scalar_in_domain,
@@ -202,15 +203,29 @@ def validate_config(cfg: Dict[str, Any]) -> None:
     allowed_top_level = {
         "domain", "parcels", "huc_parameters", "outlets", "pollutants", "cps",
         "animal_operations", "feedlot_bmp_cps", "manure_loading", "bmp_efficiency",
-        "load_generation", "simulation", "bmp_fail_rate", "bmp_fail_reduction",
+        "load_generation", "simulation", "bmp_fail_rate", "bmp_fail_reduction", "load_group_probability",
         "pollutant_load_rate_pathway_fractions", "pollutant_load_rate_frac_surface",
-        "pollutant_load_rate_frac_shallow",
+        "pollutant_load_rate_frac_shallow", "landscape_seed", "response_seed",
+        "pathway_uncertainty", "bmp_exposure",
     }
     unknown_top = sorted(str(key) for key in cfg if str(key).lower() not in allowed_top_level)
     if unknown_top:
         raise ValueError(f"Unknown configuration key(s): {unknown_top}")
     from basin_bmp_sim.science.formulations.builder import validate_formulation_selection
+    from basin_bmp_sim.science.formulations.pathway_uncertainty import validate_pathway_uncertainty
     validate_formulation_selection(cfg)
+    validate_pathway_uncertainty(cfg)
+    if "bmp_exposure" in cfg:
+        from basin_bmp_sim.science.bmp_response.exposure import validate_exposure_config
+        validate_exposure_config(cfg)
+    for key in ("landscape_seed", "response_seed"):
+        if key in cfg:
+            integer(cfg[key], key, high=2**64 - 1)
+
+    if "load_group_probability" in cfg:
+        from basin_bmp_sim.science.annual.shared_inputs import load_group_probability
+        mode = str((load_generation or {}).get("mode", "statistical")).strip().lower()
+        load_group_probability(cfg, mode)
 
     value = ci_get(cfg, "huc_parameters")
     if value is not None and (not isinstance(value, (str, Path)) or not str(value).strip()):

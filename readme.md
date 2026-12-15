@@ -25,6 +25,8 @@ For each formulation, selected inventories are evaluated across parameter sets a
 
 Ensemble analysis includes environmental response distributions, changes from paired baselines, costs, target attainment, conditional summaries and a descriptive variance partition. Reusing the same inventories under different formulations helps examine whether conclusions depend on the scientific representation. An observed, planned or optimized inventory can also be evaluated as a fixed benchmark. Each study currently uses one scientific evaluation definition; formulation comparisons use separate evaluations of shared inventories.
 
+To compare many inventories on the same possible landscape, [cross a map seed with shared parameter draws](docs/crossed_parameters.md) and [inspect the contributions to variation](docs/crossed_factor_analysis.md). The annual formulations support [persistent background loads](docs/bundled_models/persistent_landscapes.md) and [partial treatment exposure](docs/bundled_models/bmp_exposure.md). The statistical formulation also supports [uncertain pathway fractions](docs/bundled_models/pathway_uncertainty.md).
+
 Two figures in the [uncertainty analysis and experimental design guide](docs/uncertainty_analysis.md) illustrate the approach:
 
 - **[Framework summary](docs/uncertainty_analysis.md#framework-summary-figure).** Hypothetical implementation strategies produce inventories with different practice mixes and locations. Each inventory is evaluated with multiple formulations, their own parameter sets and nested replicate sets.

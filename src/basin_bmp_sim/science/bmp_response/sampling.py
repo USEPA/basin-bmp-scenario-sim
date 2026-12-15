@@ -84,9 +84,13 @@ def sample_bmp_response(ctx: Any, cps: int, *, identity=()) -> tuple[tuple[tuple
         failure flag, and the realized efficiency multiplier, respectively. No
         placement or design is drawn.
     """
+    # A shared response represents uncertainty in the practice coefficient.
+    # Failures below remain tied to individual installations and evaluations.
+    coefficient_id = (("shared", int(cps)) if getattr(ctx, "response_seed", None) is not None
+                      else identity)
     maps = []
     for pol_idx, pol in enumerate(ctx.inputs.pollutants):
-        with scientific_stream(ctx, "bmp_efficiency", *identity, str(pol)):
+        with scientific_stream(ctx, "bmp_efficiency", *coefficient_id, str(pol)):
             maps.append(ctx._sample_efficiency_map(cps, pol_idx))
     failed_flag = False
     scale = 1.0

@@ -5,6 +5,13 @@ from basin_bmp_sim.common.random_streams import scoped_rng
 
 POLICY = "annual-named-science-v1"
 
+# Freeze only the untreated background. Separate AFO, failure and recovery
+# streams retain the cell's scientific seed, including the replicate ID.
+_BACKGROUND_PROCESSES = frozenset({
+    "pollutant_generation", "environmental_parameters", "hydrology",
+    "surface_concentrations", "groundwater_concentrations",
+})
+
 
 @contextmanager
 def scientific_stream(ctx, process, *keys):
@@ -36,7 +43,12 @@ def scientific_stream(ctx, process, *keys):
     do not participate in these scientific streams.
     """
     previous = ctx.rng
-    ctx.rng = scoped_rng(ctx.scientific_seed, "realization", POLICY, process, *keys)
+    seed = ctx.scientific_seed
+    if process in _BACKGROUND_PROCESSES and getattr(ctx, "landscape_seed", None) is not None:
+        seed = ctx.landscape_seed
+    elif process == "bmp_efficiency" and getattr(ctx, "response_seed", None) is not None:
+        seed = ctx.response_seed
+    ctx.rng = scoped_rng(seed, "realization", POLICY, process, *keys)
     try:
         yield
     finally:
