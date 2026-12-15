@@ -159,7 +159,8 @@ def _retained_scientific_fields(results, metrics, inventory_ids, experiment,
     }
     if experiment is not None:
         summary = summarize_experiment(results, metrics, inventory_ids,
-                                       experiment['parameter_sets'], experiment['replicates'], targets)
+                                       experiment['parameter_sets'], experiment['replicates'], targets,
+                                       parameter_draws=experiment.get('parameter_draws'))
         row['uncertainty_metrics'] = summary['metrics']
         by_parameter_set = defaultdict(list)
         for result in results:

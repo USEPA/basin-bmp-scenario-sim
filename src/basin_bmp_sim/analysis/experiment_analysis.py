@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from basin_bmp_sim.analysis.crossed_factor import factor_design, factor_report, update_factor
 from basin_bmp_sim.analysis.evaluation_summaries import statistics, summarize_inventory_attributes
 from basin_bmp_sim.analysis.decision_support import decision_summary
 from basin_bmp_sim.common.validation import finite
@@ -78,7 +79,7 @@ def crossed_variance(values):
             raise ValueError("Nonfinite experiment variance") from exc
 
 
-def summarize_experiment(results, metrics, inventory_ids, parameter_sets, replicates, targets):
+def summarize_experiment(results, metrics, inventory_ids, parameter_sets, replicates, targets, *, parameter_draws=None):
     """Summarize a complete balanced grid and count physical costs only once.
 
     Parameters
@@ -100,6 +101,9 @@ def summarize_experiment(results, metrics, inventory_ids, parameter_sets, replic
     targets : sequence of dict
         Validated named environmental thresholds with metric, location,
         quantity and inclusive comparison operator.
+    parameter_draws : dict, optional
+        Validated draw definitions for separating a crossed factor from the
+        remaining shared parameter draws.
 
     Returns
     -------
@@ -107,6 +111,7 @@ def summarize_experiment(results, metrics, inventory_ids, parameter_sets, replic
         Pooled, conditional and finite-grid summaries of the complete
         crossed experiment.
     """
+    design = factor_design(parameter_draws or {})
     rows = {}
     physical = {}
     for row in results:
@@ -136,6 +141,12 @@ def summarize_experiment(results, metrics, inventory_ids, parameter_sets, replic
                 quantities[quantity] = {"pooled": statistics(a.ravel()), "variance": crossed_variance(a),
                                         "by_parameter_set": {str(o): statistics(a[o-1].ravel()) for o in range(1, parameter_sets+1)},
                                         "by_inventory": {str(i): statistics(a[:, j, :].ravel()) for j, i in enumerate(inventory_ids)}}
+                if design:
+                    profiles = {}
+                    for means in a.mean(axis=2).T:
+                        update_factor(profiles, means, design[1])
+                    entry = quantities[quantity]
+                    entry['crossed_factor_variance'] = factor_report(profiles, design, entry['variance'])
     if targets:
         summary["targets"] = summarize_targets(results, targets)
         summary["targets_by_parameter_set"] = {str(o): summarize_targets([r for r in results if r["parameter_set_id"] == o], targets)

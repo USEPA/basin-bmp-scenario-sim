@@ -109,9 +109,13 @@ disjoint loads.
 A parameter set fixes the scientific assumptions shared by its replicates.
 For example, an outer draw of failure probability represents uncertainty about
 that probability, while replicate-specific failure events represent conditional
-BMP outcomes. The optional factory parameters support `bmp_fail_rate` and
-`bmp_fail_reduction`, the multiplier on efficiencies when failure occurs. Other
-scientific distributions belong in the formulation's input tables. The
+BMP outcomes. The optional factory parameters include `landscape_seed` and
+`response_seed` for [persistent field maps and shared practice coefficients](persistent_landscapes.md).
+For [pathway uncertainty](pathway_uncertainty.md) and [partial BMP exposure](bmp_exposure.md),
+declare the assumptions in the formulation YAML.
+
+The factory also supports `bmp_fail_rate` and `bmp_fail_reduction`, the
+multiplier on efficiencies when failure occurs. The
 following illustrative experiment varies failure probability across five
 parameter sets and evaluates ten stochastic replicates within each.
 

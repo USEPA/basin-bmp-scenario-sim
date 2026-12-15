@@ -205,6 +205,11 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
         model_config, prepared, logger, rng,
         scientific_seed=int(rng.integers(0, 2**64, dtype=np.uint64)),
     )
+    ctx.capture_background = diagnostics and (ctx.landscape_seed is not None or bool(ctx.pathway_uncertainty)
+                                              or "load_group_probability" in cfg)
+    if diagnostics and ctx.exposure is not None:
+        ctx.exposure_rows = []
+        ctx.capture_background = True
     _validate_feedlot_practices(ctx.inputs.feedlot_bmp_cps,
                                 [] if feedlot_practice_codes is None else feedlot_practice_codes,
                                 ctx.inputs.afo_inputs)
@@ -229,8 +234,12 @@ def evaluate_annual_inventory(cfg, prepared: PreparedAnnualInputs, inventory, rn
         if attributed_impacts or diagnostics:
             previous = {p: {oid: model.delivered_reductions[p][oid] for oid in ctx.inputs.outlet_oids}
                         for p in ctx.inputs.pollutants}
+        first_row = len(ctx.exposure_rows) if ctx.exposure_rows is not None else 0
         with scientific_stream(ctx, "bmp_recovery", *identity):
             bmp_record = model.apply_placement(placement, inventory['realization_id'])
+        if ctx.exposure_rows is not None:
+            for entry in ctx.exposure_rows[first_row:]:
+                entry.update(placement_id=record['placement_id'], realization_id=inventory['realization_id'])
         if attributed_impacts or diagnostics:
             impacts.append({'placement_id': record['placement_id'], 'changes': {
                 f'{p}_export': {str(oid): previous[p][oid] - model.delivered_reductions[p][oid]
@@ -263,7 +272,8 @@ def create_evaluator(parameters, input_files):
     Parameters
     ----------
     parameters : mapping
-        Optional ``bmp_fail_rate``, ``bmp_fail_reduction``, and explicit
+        Optional ``landscape_seed`` and ``response_seed`` for shared inputs,
+        ``bmp_fail_rate``, ``bmp_fail_reduction``, and explicit
         ``feedlot_practice_codes`` overrides.
     input_files : mapping of str to pathlib.Path
         Resolved declared scientific asset paths; the annual adapter requires
@@ -275,7 +285,8 @@ def create_evaluator(parameters, input_files):
         Prepared inventory evaluator exposing metric declarations, RNG policy,
         and optional attribution.
     """
-    fields(parameters, set(), {'bmp_fail_rate', 'bmp_fail_reduction', 'feedlot_practice_codes'}, 'annual evaluator parameters')
+    fields(parameters, set(), {'bmp_fail_rate', 'bmp_fail_reduction', 'feedlot_practice_codes',
+                               'landscape_seed', 'response_seed'}, 'annual evaluator parameters')
     if 'model_config' not in input_files:
         raise ValueError('Annual evaluator requires input_files.model_config')
     source = Path(input_files['model_config']).resolve(strict=True)

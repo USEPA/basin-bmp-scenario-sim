@@ -148,6 +148,8 @@ def initialize_plet_rusle_baseline(ctx, logger, *, response_state: AnnualRespons
     baseline_load_rates, load_state = initialize_plet_rusle_state(
         ctx, process_methods=process_methods
     )
+    if getattr(ctx, "capture_background", False):
+        ctx.background_pathways = load_state.pathway_load_rates.copy()
     response_state.pathway_load_rates = load_state.pathway_load_rates
     if (ctx.inputs.afo_inputs or {}).get("method") == "mass_based":
         afo_assignments, manure_mass_ledger = initialize_mass_balance(

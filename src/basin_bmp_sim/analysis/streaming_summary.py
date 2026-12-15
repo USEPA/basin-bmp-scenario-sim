@@ -14,6 +14,7 @@ import numpy as np
 
 from basin_bmp_sim.common.money import inventory_cost_usd, usd_cents
 from basin_bmp_sim.common.validation import finite
+from basin_bmp_sim.analysis.crossed_factor import factor_design, factor_report, update_factor
 from basin_bmp_sim.analysis.decision_support import decision_report, update_decisions
 from basin_bmp_sim.analysis.evaluation_summaries import distribution
 
@@ -138,7 +139,8 @@ def _reservoir(sample, value, n, capacity):
             sample[j] = value
 
 
-def update(state, inventory, rows, metrics, targets, budget, spatial, practice_codes, quantile_sample_size=0, effectiveness=None):
+def update(state, inventory, rows, metrics, targets, budget, spatial, practice_codes,
+           quantile_sample_size=0, effectiveness=None, *, experiment=None):
     """Consume exactly one inventory and its complete balanced scientific grid.
 
     Parameters
@@ -172,7 +174,10 @@ def update(state, inventory, rows, metrics, targets, budget, spatial, practice_c
     effectiveness : dict or None
         Paired-change selector and favorable direction for cost per
         beneficial unit; None disables this calculation.
+    experiment : ExperimentSpec or None
+        Validated experiment when separate crossed-factor statistics are needed.
     """
+    design = factor_design(experiment.parameter_draws) if experiment else None
     state['n'] += 1
     _add(state['bmp_count'], inventory['bmp_count'])
     cost = inventory_cost_usd(inventory)
@@ -225,6 +230,9 @@ def update(state, inventory, rows, metrics, targets, budget, spatial, practice_c
                     _add(inventory_mean, cell[1])
                     entry['within_m2'] = finite(entry['within_m2'] + cell[2], 'within M2')
                 _add(entry['inventory_means'], inventory_mean[1])
+                if design:
+                    means = [cells[str(o)][1] for o in range(1, experiment.parameter_sets + 1)]
+                    update_factor(entry.setdefault('factor_profiles', {}), means, design[1])
 
 
 def report(state, resolved, metrics, targets, budget, spatial, experiment, effectiveness=None):
@@ -262,6 +270,7 @@ def report(state, resolved, metrics, targets, budget, spatial, experiment, effec
         Completed streaming summary with optional spatial, quantile and
         experiment statistics.
     """
+    design = factor_design(experiment.parameter_draws) if experiment else None
     n = state['n']
     cost_stats = _stats(state['cost'])
     if cost_stats:
@@ -302,6 +311,8 @@ def report(state, resolved, metrics, targets, budget, spatial, experiment, effec
             summary = {'pooled': summary, 'by_parameter_set': {o: _stats(m) for o,m in e['outer'].items()},
                        'variance': {'population_variance': total, 'components': components,
                                     'fractions': {k: v/total if total > 0 else None for k,v in components.items()}}}
+            if design:
+                summary['crossed_factor_variance'] = factor_report(e['factor_profiles'], design, summary['variance'])
         result['metrics'].setdefault(name, {}).setdefault(loc, {})[quantity] = summary
     if experiment:
         result['decisions_by_parameter_set'] = {

@@ -105,6 +105,24 @@ def build_diagnostics(model, inventory, bmp_records, sequence):
     sid = inventory["realization_id"]
     ctx = model.ctx
     tables = {"bmps": _rows(bmp_records)}
+    if ctx.exposure_rows is not None:
+        tables["bmp_exposure"] = _rows(ctx.exposure_rows)
+    if ctx.background_pathways is not None:
+        # Snapshot taken before manure additions or any placement. Fractions
+        # describe mass, which has no defined split for a zero-load source.
+        background = []
+        for idx, pid in enumerate(ctx.inputs.parcel_ids):
+            for p, pollutant in enumerate(ctx.inputs.pollutants):
+                rates = ctx.background_pathways[idx, p]
+                total = float(rates.sum())
+                for pathway, rate in zip(ctx.inputs.pathway_names, rates, strict=True):
+                    background.append(dict(
+                        realization_id=sid, pid=str(pid), pollutant=pollutant,
+                        pathway=pathway, landscape_seed=ctx.landscape_seed,
+                        load_rate_kg_ha_yr=float(rate), mass_kg_yr=float(rate) * ctx.inputs.parcel_area_ha[idx],
+                        mass_fraction=float(rate) / total if total else None,
+                    ))
+        tables["background_pathways"] = _rows(background)
     parcels = []
     for idx, pid in enumerate(ctx.inputs.parcel_ids):
         row = {"realization_id": sid, "pid": str(pid)}

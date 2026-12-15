@@ -1,6 +1,7 @@
 """Prepared-input access and isolated random sampling for one annual evaluation."""
 from __future__ import annotations
 from typing import Any, Dict
+from basin_bmp_sim.common.validation import integer
 from basin_bmp_sim.common.sampling import (
     _piecewise_quantile_sample, _sample_from_stats, _trunc_normal,
 )
@@ -50,3 +51,20 @@ class AnnualScientificContext:
         self.logger = logger
         self.rng = rng
         self.scientific_seed = scientific_seed
+        # Direct Python evaluations can bypass the YAML validator.
+        self.landscape_seed = (integer(cfg["landscape_seed"], "landscape_seed", high=2**64 - 1)
+                               if "landscape_seed" in cfg else None)
+        self.response_seed = (integer(cfg["response_seed"], "response_seed", high=2**64 - 1)
+                             if "response_seed" in cfg else None)
+        from basin_bmp_sim.science.annual.shared_inputs import load_group_probability
+        self.load_group_probability = load_group_probability(cfg, prepared.load_generation_mode)
+        self.capture_background = False
+        self.background_pathways = None
+        from basin_bmp_sim.science.formulations.pathway_uncertainty import validate_pathway_uncertainty
+        self.pathway_uncertainty = validate_pathway_uncertainty(cfg, prepared)
+        self.exposure = None
+        self.exposure_rows = None
+        if "bmp_exposure" in cfg:
+            from basin_bmp_sim.science.bmp_response.exposure import prepare_exposure
+            seed = scientific_seed if self.landscape_seed is None else self.landscape_seed
+            self.exposure = prepare_exposure(cfg, prepared, seed)

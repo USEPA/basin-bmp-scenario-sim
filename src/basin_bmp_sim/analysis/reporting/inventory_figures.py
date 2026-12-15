@@ -11,6 +11,16 @@ from basin_bmp_sim.config.analysis import PLOT_KINDS as KINDS
 
 _COMPONENTS = {'between_parameter_sets': 'Parameter sets', 'between_inventories': 'Inventories',
                'parameter_inventory_interaction': 'Interaction', 'within_combination': 'Within combination'}
+_FACTOR_COMPONENTS = {
+    'between_inventories': 'Inventory',
+    'between_factor': 'Factor',
+    'between_response': 'Response set',
+    'factor_inventory_interaction': 'Factor × inventory',
+    'response_inventory_interaction': 'Response × inventory',
+    'factor_response_interaction': 'Factor × response',
+    'factor_response_inventory_interaction': 'Factor × response × inventory',
+    'within_combination': 'Within combination',
+}
 
 
 def _path_response(path, name, location, quantity, grid):
@@ -191,7 +201,7 @@ def plot_report(report_path, output_dir, *, kinds=None, metric=None, location=No
             ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f'${v/1e6:g}M' if abs(v) >= 1e6 else f'${v/1000:g}k' if abs(v) >= 1000 else f'${v:g}'))
         if ylabel in ('Empirical attainment fraction', 'Observed fraction', 'Fraction in bin'):
             ax.yaxis.set_major_formatter(PercentFormatter(1))
-        ax.grid(alpha=.18)
+        ax.grid(axis='x' if 'crossed_factor' in details else 'both', alpha=.18)
         filename = f'{len(index)+1:04d}_{kind}.svg'
         fig.savefig(out / filename, format='svg', metadata={'Date': None})
         fig.clear()
@@ -374,6 +384,21 @@ def plot_report(report_path, output_dir, *, kinds=None, metric=None, location=No
                             skip('variance', 'Zero total descriptive variance', strategy=strategy, metric=name, location=loc, quantity=q)
                             continue
                         fig, ax = figure()
+                        split = stats.get('crossed_factor_variance')
+                        if split:
+                            shares = [100 * split['fractions'][key] for key in _FACTOR_COMPONENTS]
+                            ax.set_axisbelow(True)
+                            bars = ax.barh(list(_FACTOR_COMPONENTS.values()), shares)
+                            ax.invert_yaxis()
+                            ax.bar_label(bars, fmt='%.1f%%', padding=3)
+                            ax.set_xlim(0, 115)
+                            ax.set_xticks(range(0, 101, 20))
+                            save(fig, ax, 'variance', f'{strategy} · {label(name, loc, q, unit(row, name))}\n'
+                                 f"Factor = {split['factor']} ({split['levels']} levels × "
+                                 f"{split['response_sets']} response sets)",
+                                 'Share of total variance (%)', '', strategy=strategy,
+                                 metric=name, location=loc, quantity=q, crossed_factor=split['factor'])
+                            continue
                         ax.bar([_COMPONENTS[k] for k in components], [100*v/total for v in components.values()])
                         ax.set_ylim(0,105)
                         ax.tick_params(axis='x', labelrotation=20)

@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 from basin_bmp_sim.common.validation import fields, finite, integer, text
-from basin_bmp_sim.common.random_streams import SCOPES, scoped_rng
+from basin_bmp_sim.common.random_streams import SCOPES, scoped_rng, scoped_seed
 
 CLASSIFICATIONS = frozenset({"aleatory", "epistemic", "structural", "mixed"})
 
@@ -56,6 +56,7 @@ def parse_experiment(value, fixed_parameters: dict) -> ExperimentSpec:
     if not isinstance(raw, dict):
         raise ValueError("parameter_draws must be a mapping")
     draws = {}
+    crossed = None
     for name, row in raw.items():
         text(name, "parameter name")
         if name in fixed_parameters:
@@ -76,6 +77,20 @@ def parse_experiment(value, fixed_parameters: dict) -> ExperimentSpec:
             if sd <= 0:
                 raise ValueError(f"{name}: normal sd must be positive")
             draws[name] = dict(row, mean=mean, sd=sd)
+        elif kind == "seed":
+            fields(row, required, set(), name)
+            draws[name] = dict(row)
+        elif kind == "crossed":
+            fields(row, required | {"values"}, set(), name)
+            if crossed is not None:
+                raise ValueError("Only one crossed parameter is supported per experiment")
+            if not isinstance(row["values"], list) or len(row["values"]) < 2:
+                raise ValueError(f"{name}: crossed requires at least two integer levels")
+            levels = [integer(v, name, high=2**64-1) for v in row["values"]]
+            if len(set(levels)) != len(levels) or outer % len(levels):
+                raise ValueError(f"{name}: crossed levels must be distinct and divide parameter_sets")
+            crossed = name
+            draws[name] = dict(row, values=levels)
         elif kind == "discrete":
             fields(row, required | {"values"}, set(), name)
             if not isinstance(row["values"], list) or len(row["values"]) < 2:
@@ -85,7 +100,9 @@ def parse_experiment(value, fixed_parameters: dict) -> ExperimentSpec:
                 raise ValueError(f"{name}: discrete values must be distinct")
             draws[name] = dict(row, values=vals)
         else:
-            raise ValueError(f"{name}: distribution must be uniform, normal or discrete")
+            raise ValueError(f"{name}: distribution must be uniform, normal, discrete, seed or crossed")
+    if crossed and len(draws) == 1 and outer != len(draws[crossed]["values"]):
+        raise ValueError("A crossed parameter alone requires exactly one parameter set per level")
     if outer > 1 and not draws:
         raise ValueError("Multiple parameter_sets require epistemic parameter_draws")
     ids = value.get("inventory_ids")
@@ -130,15 +147,26 @@ def draw_parameter_set(spec: ExperimentSpec, base_seed: int, parameter_set_id: i
 
     Returns
     -------
-    dict of str to float
-        Finite sampled parameter values shared across all inventories and
-        replicates of this outer set.
+    dict of str to float or int
+        Finite parameters shared across inventories and replicates of this
+        outer set. Integer seeds retain all 64 bits. A crossed factor varies
+        slowest so its levels receive the same ordered set of other draws.
     """
     integer(parameter_set_id, "parameter_set_id", 1, spec.parameter_sets)
     values = {}
+    level_count = next((len(d["values"]) for d in spec.parameter_draws.values()
+                        if d["distribution"] == "crossed"), 1)
+    level, draw = divmod(parameter_set_id - 1, spec.parameter_sets // level_count)
+    integer(base_seed, "base_seed", high=2**64-1)
     for name, row in sorted(spec.parameter_draws.items()):
-        rng = scoped_rng(base_seed, "parameter_set", parameter_set_id, name)
         kind = row["distribution"]
+        if kind == "crossed":
+            values[name] = row["values"][level]
+            continue
+        if kind == "seed":
+            values[name] = scoped_seed(base_seed, "parameter_set", draw + 1, name)
+            continue
+        rng = scoped_rng(base_seed, "parameter_set", draw + 1, name)
         if kind == "uniform":
             value = rng.uniform(row["low"], row["high"])
         elif kind == "normal":

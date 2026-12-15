@@ -10,7 +10,7 @@ import sqlite3
 from basin_bmp_sim.common.io import decode_yaml
 from basin_bmp_sim.common.json_io import canonical_json, decode_json
 from basin_bmp_sim.common.provenance import source_file_sha256, read_verified_bytes
-from basin_bmp_sim.common.random_streams import EVALUATION_SEED_POLICY, EXPERIMENT_SEED_POLICY
+from basin_bmp_sim.common.random_streams import EVALUATION_SEED_POLICY, EXPERIMENT_SEED_POLICY, scoped_seed
 from basin_bmp_sim.common.validation import fields, finite, integer, list_value
 from basin_bmp_sim.config.evaluation import EvaluationPlan, parse_evaluation
 from basin_bmp_sim.contracts.evaluation import parse_metrics
@@ -151,12 +151,27 @@ def _completed_definition(manifest, configuration):
     # Recorded draws are scientific inputs to the completed run. Replaying a
     # NumPy distribution in the reader would bind artifact readability to its
     # current build and floating-point transforms instead of the saved evidence.
-    for values in sampled.values():
+    levels = next((len(row['values']) for row in (experiment.parameter_draws.values() if experiment else ())
+                   if row['distribution'] == 'crossed'), 1)
+    for identifier, values in sampled.items():
+        level, draw = divmod(int(identifier) - 1, outer // levels)
         fields(values, set(experiment.parameter_draws), set(), 'completed sampled parameter names')
         for name, value in values.items():
-            number = finite(value, 'completed sampled parameter')
             distribution = experiment.parameter_draws[name]
             kind = distribution['distribution']
+            if kind in ('crossed', 'seed'):
+                integer(value, 'completed integer parameter', high=2**64-1)
+            if kind == 'crossed':
+                if value != distribution['values'][level]:
+                    raise ValueError('Completed crossed parameter differs from its declared level')
+                continue
+            if level and value != sampled[str(draw + 1)].get(name):
+                raise ValueError('Completed parameter draws are not paired across crossed levels')
+            if kind == 'seed':
+                if value != scoped_seed(plan.base_seed, 'parameter_set', draw + 1, name):
+                    raise ValueError('Completed seed parameter differs from its declared stream')
+                continue
+            number = finite(value, 'completed sampled parameter')
             if ((kind == 'uniform' and not distribution['low'] <= number <= distribution['high'])
                     or (kind == 'discrete' and number not in distribution['values'])):
                 raise ValueError('Completed sampled parameter lies outside configured support')

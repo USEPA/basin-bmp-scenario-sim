@@ -274,7 +274,7 @@ def stream_ensemble(strategy_path, evaluation_path, output_dir, *, retention='co
                             batch.retain(inventory_id, inventory, rows, policy)
                             streaming_summary.update(
                                 batch.state, inventory, rows, metrics, targets, budget, spatial,
-                                practice_codes, quantile_sample_size, effectiveness,
+                                practice_codes, quantile_sample_size, effectiveness, experiment=experiment,
                             )
                             if trajectory_config is not None:
                                 for row in rows:
