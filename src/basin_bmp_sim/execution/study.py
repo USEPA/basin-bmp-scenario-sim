@@ -48,10 +48,34 @@ def run_study(study_path, output_dir, *, resume=False, workers=None):
     """
     source = Path(study_path).resolve(strict=True)
     root = Path(output_dir).resolve()
-    raw, analysis_raw, plan, inputs, factory = prepare_study(source, root)
     if workers is not None:
         integer(workers, 'workers', 1)
-    open_study_checkpoint(root, plan, raw, analysis_raw, resume=resume)
+    return _execute_study(source, root, resume=resume, workers=workers, replication=False)
+
+
+def _execute_study(source, root, *, resume, workers, replication):
+    """Run a top-level study or a child of an already verified parent.
+
+    Parameters
+    ----------
+    source : pathlib.Path
+        Resolved input study.
+    root : pathlib.Path
+        Resolved output directory.
+    resume : bool
+        Whether the caller requested checkpoint recovery.
+    workers : int or None
+        Optional override for evaluator worker count.
+    replication : bool
+        True only for a child generated from the parent's verified inputs.
+
+    Returns
+    -------
+    pathlib.Path
+        Completed study manifest.
+    """
+    raw, analysis_raw, plan, inputs, factory = prepare_study(source, root)
+    open_study_checkpoint(root, plan, raw, analysis_raw, resume=resume, replication=replication)
     if 'independent_replications' in plan:
         runs = {}
         for seeds in plan['replication_seeds']:
@@ -61,8 +85,7 @@ def run_study(study_path, output_dir, *, resume=False, workers=None):
             check_inline_strategies(root, plan)
             child_source = _write_replication_inputs(root, raw, plan, seeds)
             child = confined_child(root, f'replications/{index}')
-            run_study(child_source, child, workers=workers,
-                      resume=resume and child.is_dir() and any(child.iterdir()))
+            _execute_study(child_source, child, resume=resume, workers=workers, replication=True)
             runs.update(replication_manifest_digests(root, index))
         check_study_inputs(plan, inputs, factory)
         return publish_completed_study(root, plan, raw, analysis_raw, runs)

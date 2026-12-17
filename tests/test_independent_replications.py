@@ -1,12 +1,14 @@
 """End-to-end independent study replications, recovery and output verification."""
 import csv
 import json
+from pathlib import Path
 from unittest.mock import DEFAULT, Mock
 
 import pytest
 import yaml
 
 from basin_bmp_sim.execution import stream_inventory, study
+from basin_bmp_sim.outputs import studies
 from basin_bmp_sim.outputs.streaming import iter_retained_evaluations, load_streaming_summary
 from test_saved_inventory_study import _saved_study
 from test_streaming_ensemble import _write
@@ -173,3 +175,136 @@ def test_replication_preflight_checks_inventory_ids_and_seed_reuse(tmp_path, mon
     with pytest.raises(ValueError, match='Repeated random seed stream'):
         study.run_study(config, out)
     assert not out.exists()
+
+
+@pytest.mark.parametrize('snapshot,staged', [
+    ('study.yaml', True), ('analysis.yaml', False), ('analysis.yaml', True),
+    ('study_plan.json', False), ('study_plan.json', True),
+])
+def test_resume_child_snapshot_publication(tmp_path, monkeypatch, snapshot, staged):
+    """Recover the second child before its first run and finish the third.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated study workspace.
+    monkeypatch : pytest.MonkeyPatch
+        Interrupt an atomic rename in the second replication.
+    snapshot : str
+        Snapshot awaiting publication.
+    staged : bool
+        Whether to simulate a hard exit leaving a partial staging file.
+    """
+    config, _, _ = _saved_study(tmp_path / 'inputs')
+    spec = yaml.safe_load(config.read_bytes())
+    spec['independent_replications'] = {'count': 3}
+    config.write_text(yaml.safe_dump(spec), encoding='utf-8')
+    root = tmp_path / 'study'
+    child = root / 'replications/2'
+    target = child / snapshot
+    replace = Path.replace
+
+    def interrupt(source, destination):
+        """Interrupt publication at the specified child snapshot.
+
+        Parameters
+        ----------
+        source : pathlib.Path
+            Staging file.
+        destination : pathlib.Path
+            Requested publication path.
+
+        Returns
+        -------
+        pathlib.Path
+            Published file on success.
+        """
+        if destination == target:
+            raise InterruptedError('child snapshot interrupted')
+        return replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'replace', interrupt)
+        with pytest.raises(InterruptedError, match='child snapshot interrupted'):
+            study.run_study(config, root)
+    if staged:
+        target.with_suffix('.tmp').write_bytes(b'partial')
+    assert not (child / 'study_plan.json').exists()
+    assert not (root / 'replications/3').exists()
+    first = root / 'replications/1'
+    saved = {p: p.read_bytes() for p in first.rglob('*') if p.is_file()}
+    assert study.run_study(config, root, resume=True).is_file()
+    assert saved == {p: p.read_bytes() for p in first.rglob('*') if p.is_file()}
+    assert not list(child.glob('*.tmp'))
+    report = study.report_study(root)
+    assert json.loads((report.parent / 'replication_summary.json').read_bytes())['n_replications'] == 3
+
+
+def test_resume_rejects_unrecognized_child_state(tmp_path, monkeypatch):
+    """Keep unexpected files, changed snapshots and existing run data intact.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated study workspace.
+    monkeypatch : pytest.MonkeyPatch
+        Stop just before publishing the child plan.
+    """
+    config, _, _ = _saved_study(tmp_path / 'inputs')
+    spec = yaml.safe_load(config.read_bytes())
+    spec['independent_replications'] = {'count': 1}
+    config.write_text(yaml.safe_dump(spec), encoding='utf-8')
+    root = tmp_path / 'study'
+    child = root / 'replications/1'
+
+    with monkeypatch.context() as patch:
+        publish = Mock(wraps=studies.publish_json, side_effect=[DEFAULT, InterruptedError])
+        patch.setattr(studies, 'publish_json', publish)
+        with pytest.raises(InterruptedError):
+            study.run_study(config, root)
+    plan = child / 'study_plan.json'
+    stage = plan.with_suffix('.tmp')
+    stage.write_bytes(b'partial')
+    for name in ('notes.txt', 'study_manifest.json', 'analysis.tmp', 'runs'):
+        extra = child / name
+        if name == 'runs':
+            extra.mkdir()
+        else:
+            extra.write_bytes(b'preserve')
+        with pytest.raises(ValueError):
+            study.run_study(config, root, resume=True)
+        assert stage.read_bytes() == b'partial' and not plan.exists()
+        if name == 'runs':
+            extra.rmdir()
+        else:
+            assert extra.read_bytes() == b'preserve'
+            extra.unlink()
+    (child / 'analysis.yaml').write_bytes(b'changed')
+    with pytest.raises(ValueError):
+        study.run_study(config, root, resume=True)
+    assert stage.read_bytes() == b'partial' and not plan.exists()
+    assert (child / 'analysis.yaml').read_bytes() == b'changed'
+
+
+def test_unfinished_replication_rejects_staging_symlink(tmp_path):
+    """Keep a staging link and its external target untouched.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated workspace for a simulated unfinished child.
+    """
+    child = tmp_path / 'child'
+    child.mkdir()
+    target = tmp_path / 'unrelated'
+    target.write_bytes(b'preserve')
+    link = child / 'study.tmp'
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip('Creating symbolic links is unavailable')
+    with pytest.raises(ValueError, match='Unsafe entry'):
+        studies.open_study_checkpoint(child, {'strategies': []}, b'study', b'analysis',
+                                      resume=True, replication=True)
+    assert link.is_symlink() and target.read_bytes() == b'preserve'
+    assert not (child / 'study.yaml').exists()

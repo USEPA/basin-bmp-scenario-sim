@@ -72,8 +72,35 @@ def study_snapshots_match(root: Path, plan: dict, study_raw: bytes, analysis_raw
             and _analysis_snapshot(root, plan).read_bytes() == analysis_raw)
 
 
+def _check_replication_start(root: Path) -> None:
+    """Allow only a prefix of the files published before a child plan.
+
+    Generated children use file-backed strategies. Only the next snapshot
+    can have a staging file. The immutable publishers verify the bytes of
+    every earlier snapshot before completing that next write.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Existing replication directory without a committed plan.
+    """
+    if not root.is_dir():
+        raise ValueError(f'Expected a replication directory: {root}')
+    remaining = set()
+    for path in root.iterdir():
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f'Unsafe entry in unfinished replication: {path}')
+        remaining.add(path.name)
+    for name in ('study.yaml', 'analysis.yaml', 'study_plan.json'):
+        if name not in remaining:
+            if remaining - {Path(name).with_suffix('.tmp').name}:
+                raise ValueError(f'Unexpected files in unfinished replication: {root}')
+            return
+        remaining.remove(name)
+
+
 def open_study_checkpoint(
-    root: Path, plan: dict, study_raw: bytes, analysis_raw: bytes, *, resume: bool,
+    root: Path, plan: dict, study_raw: bytes, analysis_raw: bytes, *, resume: bool, replication: bool = False,
 ) -> None:
     """Create or verify an incomplete study checkpoint and its source snapshots.
 
@@ -91,16 +118,22 @@ def open_study_checkpoint(
     resume : bool
         Whether to reopen and verify an existing checkpoint instead of reserving
         a fresh run.
+    replication : bool, optional
+        Allow a verified parent to finish initializing its generated child.
     """
-    if resume:
-        if not root.is_dir() or not confined_child(root, 'study_plan.json').is_file():
+    plan_path = confined_child(root, 'study_plan.json')
+    initializing = resume and replication and not plan_path.is_file()
+    if resume and not initializing:
+        if not root.is_dir() or not plan_path.is_file():
             raise ValueError('No study checkpoint to resume')
         if confined_child(root, 'study_manifest.json').exists():
             load_completed_study(root)
         if not study_snapshots_match(root, plan, study_raw, analysis_raw):
             raise ValueError('Study plan or inputs differ; use a new output directory')
     else:
-        if root.exists() and (not root.is_dir() or any(root.iterdir())):
+        if initializing and root.exists():
+            _check_replication_start(root)
+        elif root.exists() and (not root.is_dir() or any(root.iterdir())):
             raise ValueError('Study output directory must be new or empty')
         root.mkdir(parents=True, exist_ok=True)
         publish_bytes(confined_child(root, 'study.yaml'), study_raw)
@@ -110,7 +143,7 @@ def open_study_checkpoint(
                 path = confined_child(root, row['inline_path'])
                 path.parent.mkdir(parents=True, exist_ok=True)
                 publish_bytes(path, row['inline_strategy'].encode('utf-8'))
-        publish_json(confined_child(root, 'study_plan.json'), plan)
+        publish_json(plan_path, plan)
     check_inline_strategies(root, plan)
 
 
