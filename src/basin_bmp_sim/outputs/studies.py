@@ -28,6 +28,24 @@ def check_inline_strategies(root: Path, plan: dict) -> None:
                 raise ValueError('Inline strategy snapshot differs from study plan')
 
 
+def _analysis_snapshot(root, plan):
+    """Locate the analysis file or its template for the replicated studies.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Resolved study directory.
+    plan : dict
+        Prepared study plan.
+
+    Returns
+    -------
+    pathlib.Path
+        Protected path to the retained analysis YAML.
+    """
+    return confined_child(root, 'analysis_template.yaml' if 'independent_replications' in plan else 'analysis.yaml')
+
+
 def study_snapshots_match(root: Path, plan: dict, study_raw: bytes, analysis_raw: bytes) -> bool:
     """Compare persisted study configuration snapshots with the prepared plan.
 
@@ -51,7 +69,7 @@ def study_snapshots_match(root: Path, plan: dict, study_raw: bytes, analysis_raw
     """
     return (decode_json(confined_child(root, 'study_plan.json').read_bytes()) == plan
             and confined_child(root, 'study.yaml').read_bytes() == study_raw
-            and confined_child(root, 'analysis.yaml').read_bytes() == analysis_raw)
+            and _analysis_snapshot(root, plan).read_bytes() == analysis_raw)
 
 
 def open_study_checkpoint(
@@ -86,7 +104,7 @@ def open_study_checkpoint(
             raise ValueError('Study output directory must be new or empty')
         root.mkdir(parents=True, exist_ok=True)
         publish_bytes(confined_child(root, 'study.yaml'), study_raw)
-        publish_bytes(confined_child(root, 'analysis.yaml'), analysis_raw)
+        publish_bytes(_analysis_snapshot(root, plan), analysis_raw)
         for row in plan['strategies']:
             if 'inline_path' in row:
                 path = confined_child(root, row['inline_path'])
@@ -125,6 +143,40 @@ def strategy_manifest_digests(root: Path, strategy: dict) -> dict[str, str]:
     return digests
 
 
+def replication_manifest_digests(root, index):
+    """Verify a child study and its retained inputs without external files.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Resolved parent study directory.
+    index : int
+        One-based study replication number.
+
+    Returns
+    -------
+    dict
+        Child manifest digest keyed by its relative path. The manifest binds
+        the plan, which in turn binds the generated input files.
+    """
+    directory = f'replications/{index}'
+    child = confined_child(root, directory)
+    relative = f'{directory}/study_manifest.json'
+    digest = _file_content_sha256(confined_child(root, relative))
+    plan, manifest = load_completed_study(child)
+    if 'independent_replications' in plan:
+        raise ValueError('Nested independent replications are unsupported')
+    hashes = plan['configuration_sha256']
+    expected = {'study.yaml': manifest['study_sha256'], 'evaluation.yaml': hashes[plan['evaluation']]}
+    for row in plan['strategies']:
+        if 'strategy' in row:
+            expected[f"strategies/{row['name']}.yaml"] = hashes[row['strategy']]
+    for path, fingerprint in expected.items():
+        if _file_content_sha256(confined_child(root, f'inputs/{index}/{path}')) != fingerprint:
+            raise ValueError(f'Replication {index} inputs differ from its completed study')
+    return {relative: digest}
+
+
 def study_run_digests(root: Path, plan: dict) -> dict[str, str]:
     """Collect every completed child run manifest referenced by the study plan.
 
@@ -142,8 +194,12 @@ def study_run_digests(root: Path, plan: dict) -> dict[str, str]:
         Expected study-relative child manifest paths and their content digests.
     """
     runs = {}
-    for strategy in plan['strategies']:
-        runs.update(strategy_manifest_digests(root, strategy))
+    if 'independent_replications' in plan:
+        for index in range(1, plan['independent_replications']['count'] + 1):
+            runs.update(replication_manifest_digests(root, index))
+    else:
+        for strategy in plan['strategies']:
+            runs.update(strategy_manifest_digests(root, strategy))
     return runs
 
 
@@ -174,7 +230,7 @@ def load_completed_study(study_dir: str | Path) -> tuple[dict, dict]:
             or manifest.get('status') != 'complete' or manifest.get('plan_sha256') != sha256(raw).hexdigest()
             or manifest.get('study_sha256') != _file_content_sha256(confined_child(root, 'study.yaml'))
             or manifest.get('analysis_sha256') != plan['analysis_sha256']
-            or manifest['analysis_sha256'] != _file_content_sha256(confined_child(root, 'analysis.yaml'))
+            or manifest['analysis_sha256'] != _file_content_sha256(_analysis_snapshot(root, plan))
             or manifest['runs'] != study_run_digests(root, plan)):
         raise ValueError('Expected verified complete study; study artifacts differ')
     check_inline_strategies(root, plan)

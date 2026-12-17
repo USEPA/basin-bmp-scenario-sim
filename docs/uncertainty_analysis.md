@@ -32,6 +32,7 @@ The modeled dimensions define the scope of the results. More simulations improve
 | Parameterization | Specification of parameter values, distributions, dependencies and spatial assignments for a formulation. |
 | Parameter set | A particular set of scientific parameter values used across the selected inventories and their replicates. Parameters may define a conditional response distribution. |
 | Replicate | One scientific evaluation at a fixed inventory, formulation and parameter set, with a new draw of the scientific conditions the evaluator samples. |
+| [Independent replication](independent_replications.md) | A complete repeat of the study with fresh random streams. Variation among repeat means estimates Monte Carlo error. |
 | Ensemble | A collection of inventories, parameter sets or scientific responses. Specify which members are being counted. |
 | Scientific evaluator | A callable model implementation that accepts an inventory and returns numerical responses with declared units, locations and time periods. Its preparation function is called a factory. |
 | Study | Named generated or saved inventory ensembles sharing one scientific evaluation definition and execution/report settings. |

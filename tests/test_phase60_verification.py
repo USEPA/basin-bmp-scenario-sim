@@ -288,6 +288,37 @@ def test_real_spawn_resume_and_reporting_evidence(tmp_path, retention):
     assert not result['ready']
 
 
+def test_replicated_study_spawn_resume_and_precision_report(tmp_path):
+    """Count both studies while preserving one verified row per strategy.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated study and release evidence directory supplied by pytest.
+    """
+    study = _study(tmp_path / 'inputs')
+    config = yaml.safe_load(study.read_bytes())
+    strategy = yaml.safe_load((study.parent / 'strategy.yaml').read_bytes())
+    config['strategies'].append(dict(strategy, name='second', max_placements=0))
+    config['independent_replications'] = {'count': 2, 'comparisons': [{'left': 'first', 'right': 'second'}]}
+    study.write_text(yaml.safe_dump(config), encoding='utf-8')
+    evaluation = study.parent / 'evaluation.yaml'
+    settings = yaml.safe_load(evaluation.read_bytes())
+    settings['experiment'] = {'parameter_sets': 1, 'replicates': 2}
+    evaluation.write_text(yaml.safe_dump(settings), encoding='utf-8')
+
+    report = portability.verify_portability(study, workers=2)
+    assert all(report['checks'].values())
+    assert report['process_start_method'] == 'spawn' and report['plot_count'] == 0
+    assert report['inventory_count'] == 12 and report['evaluation_count'] == 24
+    assert [row['strategy'] for row in report['strategies']] == ['first', 'second']
+    for row in report['strategies']:
+        assert row['retained_inventories']['count'] == row['inventories'] == 6
+        assert row['retained_evaluations']['count'] == row['evaluations'] == 12
+    path = _write(tmp_path, 'replicated.json', report)
+    assert not release_gate.evaluate_release_gate(**{platform.system().lower(): path})['ready']
+
+
 def test_verification_requires_meaningful_parallel_workload(tmp_path):
     """Verify verification requires meaningful parallel workload.
 

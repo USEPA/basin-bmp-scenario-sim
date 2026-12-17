@@ -1,0 +1,25 @@
+# Compare placement limits using the two-parcel recharge evaluator.
+schema_version: 1
+evaluation: experiment.yaml
+strategy_defaults:
+  schema_version: 1
+  base_seed: 42
+  n_realizations: 3
+  practices:
+    - {cps: 340, weight: 1, design_family: infield}
+  parcels:
+    - {pid: field-A, area_ha: 8.2, perim_m: 1200, weight: 1, eligible_cps: [340]}
+    - {pid: field-B, area_ha: 4.1, perim_m: 800, weight: 2, eligible_cps: [340]}
+strategies:
+  - name: up_to_two
+    max_placements: 2
+  - name: up_to_one
+    max_placements: 1
+independent_replications:
+  count: 4
+  comparisons:
+    - left: up_to_two
+      right: up_to_one
+execution:
+  retention: summary
+  quantile_sample_size: 36

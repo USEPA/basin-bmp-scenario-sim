@@ -19,6 +19,7 @@ from basin_bmp_sim.config.analysis import (
     PLOT_KINDS, parse_analysis_options, validate_analysis_criteria,
 )
 from basin_bmp_sim.config.evaluation import evaluation_input_paths, parse_evaluation
+from basin_bmp_sim.config.replications import parse_replications, replication_seeds
 from basin_bmp_sim.config.strategy import absolute_strategy_paths, strategy_sources
 from basin_bmp_sim.outputs.inventory_sources import load_inventory_source
 
@@ -234,7 +235,7 @@ def prepare_study(source, root):
     raw = source.read_bytes()
     cfg = decode_yaml(raw)
     fields(cfg, {'schema_version', 'evaluation', 'strategies'},
-           {'execution', 'analysis', 'plots', 'strategy_defaults'}, 'study')
+           {'execution', 'analysis', 'plots', 'strategy_defaults', 'independent_replications'}, 'study')
     if integer(cfg['schema_version'], 'study schema') != 1:
         raise ValueError('Unsupported study schema')
     options = _execution_options(cfg)
@@ -272,6 +273,7 @@ def prepare_study(source, root):
     if not isinstance(defaults, dict):
         raise ValueError('strategy_defaults must be a mapping')
     entries, rows, names = [], [], set()
+    inventory_ids, strategy_seeds = {}, {}
     common_analysis_metrics = None
     for row in list_value(cfg['strategies'], 'strategies', nonempty=True):
         if not isinstance(row, dict) or 'name' not in row:
@@ -311,6 +313,8 @@ def prepare_study(source, root):
                          inline_strategy=data, inline_path=relative)
         if 'inventory_source' not in row:
             selected = _generated_inventory_ids(physical, evaluation_plan.experiment, name)
+            if 'independent_replications' in cfg:
+                strategy_seeds[name] = integer(physical.get('base_seed'), 'base_seed', high=2**64 - 1)
             for path in strategy_sources(physical, base):
                 protected.append(path)
                 inputs[f'landscape:{name}:{path}'] = path
@@ -329,6 +333,7 @@ def prepare_study(source, root):
                    for metric in metrics):
             raise ValueError(f'Strategy {name!r} plot metric/location must be retained for records analysis; '
                              'update execution.retain_metrics or the plot filters')
+        inventory_ids[name] = selected
         entries.append(entry)
         rows.append(dict(name=name, results_dir=rel))
     if analysis.get('objectives') and (not analysis.get('scientific_comparability_confirmed') or len(rows) < 2):
@@ -340,7 +345,49 @@ def prepare_study(source, root):
                 strategies=entries, execution=options, plots=plots,
                 configuration_sha256=configs, analysis_sha256=sha256(analysis_raw).hexdigest(),
                 assets=snapshot_assets(inputs), software=scientific_software_manifest(ev['factory']))
+    if 'independent_replications' in cfg:
+        settings = parse_replications(cfg['independent_replications'], ev, entries)
+        for pair in settings['comparisons']:
+            left, right = inventory_ids[pair['left']], inventory_ids[pair['right']]
+            if len(left) != len(right) or (left != right and any(a != b for a, b in zip(left, right))):
+                raise ValueError('Replication comparisons require matching selected inventory IDs')
+        plan['independent_replications'] = settings
+        plan['replication_seeds'] = _seed_schedule(ev, strategy_seeds, settings)
     return raw, analysis_raw, plan, inputs, ev['factory']
+
+
+def _seed_schedule(evaluation, strategy_seeds, settings):
+    """Check for reuse of random streams before starting any replications.
+
+    Parameters
+    ----------
+    evaluation : dict
+        Scientific configuration with the original seed and crossed levels.
+    strategy_seeds : dict
+        Original roots for the strategies generating physical inventories.
+    settings : dict
+        Validated replication count, comparisons and optional seed factor.
+
+    Returns
+    -------
+    list of dict
+        Ordered seed records for the study plan and Monte Carlo report.
+    """
+    schedule, seen = [], set()
+    for index in range(1, settings['count'] + 1):
+        seeds = replication_seeds(evaluation, strategy_seeds, settings, index)
+        # Equal inventory roots intentionally pair strategies within a repeat.
+        physical = set(seeds['strategy_base_seeds'].values())
+        crossed = seeds['crossed_values'].get(settings['redraw_crossed_seed'], [])
+        streams = {('evaluation', seeds['evaluation_base_seed'])}
+        streams.update(('inventory', seed) for seed in physical)
+        streams.update(('crossed', seed) for seed in crossed)
+        if (seen.intersection(streams) or len(physical) != len(set(strategy_seeds.values()))
+                or len(set(crossed)) != len(crossed)):
+            raise ValueError('Repeated random seed stream in independent replications')
+        seen.update(streams)
+        schedule.append(seeds)
+    return schedule
 
 
 def check_study_inputs(plan, inputs, factory):

@@ -21,7 +21,7 @@ Use a new or empty run directory. The [default installation](../readme.md#instal
 | `evaluation.yaml` | Evaluator, scientific inputs, metrics, parameter sets, response replicates, targets and optional BMP attribution. |
 | Bundled `formulation.yaml` | Scientific equations and input parameterization, referenced through `input_files.model_config`. Custom evaluators define their own assets. |
 
-A study requires `schema_version: 1`, `evaluation` and a nonempty `strategies` list. Each item in that list names one inventory collection and says how to obtain it. Optional fields are `strategy_defaults`, `execution`, `analysis` and `plots`. Paths resolve relative to the file declaring them. Strategies written directly in the study use the study directory. CLI paths resolve from the working directory.
+A study requires `schema_version: 1`, `evaluation` and a nonempty `strategies` list. Each item in that list names one inventory collection and says how to obtain it. Optional fields are `strategy_defaults`, `execution`, `analysis`, `plots` and [`independent_replications`](independent_replications.md). Paths resolve relative to the file declaring them. Strategies written directly in the study use the study directory. CLI paths resolve from the working directory.
 
 The following complete study uses a separate strategy file. Its scientific evaluation YAML supplies the parameter sets, replicate count and metrics.
 
@@ -78,6 +78,10 @@ Set `analysis.cost_effectiveness` for a declared metric, location, quantity and 
 Set `plots.kinds`, `plots.metric` and `plots.location` to select figures. With the default `analysis_mode: summary`, targets, budget and cost-effectiveness must match the published summary. Pooled distribution plots then require positive `execution.quantile_sample_size`. With `analysis_mode: records`, complete retained responses support new analysis criteria and exact distributions without that sample. New criteria belong in a separate analysis YAML; do not edit a completed study's saved configuration. In records mode, an optional `trajectory` analysis block can also select new curve grids and history settings when full inventories and impacts or actual sequence states were retained.
 
 Within records mode, omitting `analysis.trajectory` or setting it to `null` keeps the evaluation's saved trajectory settings; it does not request additional BMP impacts.
+
+### Independent replications
+
+Set `independent_replications: {count: 8}` in the study to repeat the complete design eight times with separate random streams. The same run and report commands produce a summary of means and Monte Carlo standard errors across repeats. The [replication guide](independent_replications.md) includes a runnable two-parcel recharge example, paired comparisons, crossed seed settings and the interpretation of fixed saved inventories.
 
 ## Source, execution and retention
 

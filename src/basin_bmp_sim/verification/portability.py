@@ -22,6 +22,7 @@ from basin_bmp_sim.execution.study import run_study, report_study
 from basin_bmp_sim.outputs.streaming import (
     load_streaming_summary, iter_retained_evaluations, iter_retained_inventories,
 )
+from basin_bmp_sim.outputs.studies import load_completed_study
 from basin_bmp_sim.verification.evidence_io import write_report
 from basin_bmp_sim.verification.release_evidence import (
     canonical_bytes, content_digest, runtime_identity, sha256_file, source_identity,
@@ -82,10 +83,28 @@ def _scientific_results(root):
     -------
     list of dict
         Per-strategy scientific summary and retained-record identities without
-        absolute output locations.
+        absolute output locations. Replicated studies sum the counts and
+        hash each ordered series of child identities for the same strategy.
     """
-    plan = decode_json((root / 'study_plan.json').read_bytes())
+    plan, _ = load_completed_study(root)
     results = []
+    if 'independent_replications' in plan:
+        count = plan['independent_replications']['count']
+        children = [_scientific_results(root / 'replications' / str(i)) for i in range(1, count + 1)]
+        for row, *series in zip(plan['strategies'], *children, strict=True):
+            if any(child['strategy'] != row['name'] for child in series):
+                raise ValueError('Replication strategy order differs from the study plan')
+            combined = {
+                'strategy': row['name'],
+                'inventories': sum(child['inventories'] for child in series),
+                'evaluations': sum(child['evaluations'] for child in series),
+                'summary_sha256': content_digest([child['summary_sha256'] for child in series]),
+            }
+            for key in ('retained_inventories', 'retained_evaluations'):
+                combined[key] = {'count': sum(child[key]['count'] for child in series),
+                                 'sha256': content_digest([child[key] for child in series])}
+            results.append(combined)
+        return results
     for row in plan['strategies']:
         directory = root / row['directory']
         manifest, summary, _ = load_streaming_summary(directory)
@@ -206,9 +225,10 @@ def verify_portability(study_path, *, workers=2) -> dict:
         raise ValueError('Release portability evidence is collected on Windows or Linux')
     prepared = prepare_verification_study(study_path, require_parallel_batches=True)
     before = source_identity(prepared.source)
-    # Reporting is part of the requested verification; fail before simulations
-    # if its optional dependency is unavailable.
-    import matplotlib  # noqa: F401
+    replicated = 'independent_replications' in prepared.plan
+    if not replicated:
+        # Check the plotting dependency before running a study with figures.
+        import matplotlib  # noqa: F401
     with TemporaryDirectory(prefix='study-portability-') as temporary:
         root = Path(temporary)
         serial_root, parallel_root = root / 'serial', root / 'parallel'
@@ -222,18 +242,30 @@ def verify_portability(study_path, *, workers=2) -> dict:
         report_path = report_study(parallel_root)
         report = decode_json(report_path.read_bytes())
         report_root = report_path.parent
-        plot_index = decode_json((report_root / 'figures/plot_index.json').read_bytes())
-        figures = plot_index.get('plots', [])
+        if replicated:
+            figures = []
+            verified = (
+                report.get('kind') == 'bmp_replication_report'
+                and report.get('replication_summary_sha256') == sha256_file(report_root / 'replication_summary.json')
+                and report.get('replication_estimates_sha256') == sha256_file(report_root / 'replication_estimates.csv')
+            )
+        else:
+            plot_index = decode_json((report_root / 'figures/plot_index.json').read_bytes())
+            figures = plot_index.get('plots', [])
+            verified = (
+                report.get('kind') == 'bmp_study_report'
+                and report.get('decision_report_sha256') == sha256_file(report_root / 'decision_report.json')
+                and report.get('plot_index_sha256') == sha256_file(report_root / 'figures/plot_index.json')
+                and all((report_root / 'figures' / row['file']).is_file() for row in figures)
+            )
         report_files = _tree_hashes(report_root)
         after_reporting = _tree_hashes(parallel_root)
         checks = {
             'serial_parallel_results_identical': serial == parallel,
             'completed_resume_unchanged': original == resumed,
             'report_completed': (
-                report.get('kind') == 'bmp_study_report' and report.get('status') == 'complete'
-                and report.get('decision_report_sha256') == sha256_file(report_root / 'decision_report.json')
-                and report.get('plot_index_sha256') == sha256_file(report_root / 'figures/plot_index.json')
-                and all((report_root / 'figures' / row['file']).is_file() for row in figures)
+                verified and report.get('status') == 'complete'
+                and report.get('study_manifest_sha256') == sha256_file(parallel_root / 'study_manifest.json')
             ),
             'report_preserved_run_files': all(after_reporting.get(name) == digest for name, digest in resumed.items()),
             'inputs_unchanged': source_identity(prepared.source) == before,
