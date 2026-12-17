@@ -31,6 +31,10 @@ The shipped study selects [experiment.yaml](experiment.yaml), which combines tho
 
 Classifying the mean increment as epistemic and conditional repetitions as aleatory is an illustrative scientific interpretation. In a real study justify those assumptions, distributions and scopes with evidence. Read [uncertainty experiments](../../docs/uncertainty_analysis.md) for limitations of the decomposition.
 
+### Repeat the entire study
+
+The [replicated study](replicated_study.yaml) compares two placement limits with [the same scientific experiment](experiment.yaml). The [replication guide](../../docs/independent_replications.md) shows how to run it and interpret the Monte Carlo standard errors of both strategies and their paired difference.
+
 ### Compare scientific modes with fixed inventories
 
 These definitions use the same evaluator, metric declarations and recharge target:

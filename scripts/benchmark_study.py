@@ -286,7 +286,15 @@ def _completed_evidence(root):
         'framework_file_count': len(software['framework_files']),
         'completed_inventories': 0, 'completed_evaluations': 0, 'strategies': [],
     }
-    for strategy in plan['strategies']:
+    strategies = plan['strategies']
+    if 'independent_replications' in plan:
+        result['n_replications'] = plan['independent_replications']['count']
+        strategies = (
+            dict(row, replication=index, directory=f"replications/{index}/{row['directory']}")
+            for index in range(1, result['n_replications'] + 1)
+            for row in plan['strategies']
+        )
+    for strategy in strategies:
         directory = root / strategy['directory']
         with open_completed_stream(directory) as completed:
             child = completed.manifest
@@ -310,6 +318,8 @@ def _completed_evidence(root):
                 'retained_inventories': database.execute('SELECT COUNT(*) FROM inventories').fetchone()[0],
                 'retained_evaluations': database.execute('SELECT COUNT(*) FROM evaluations').fetchone()[0],
             }
+            if 'replication' in strategy:
+                row['replication'] = strategy['replication']
             result['completed_inventories'] += child['completed_inventories']
             result['completed_evaluations'] += child['completed_evaluations']
             result['strategies'].append(row)
@@ -402,8 +412,10 @@ def benchmark_study(study_path, output_dir, *, workers=None, report=True, sample
                 if not exit_code:
                     report_path = run / 'report' / 'report_manifest.json'
                     report_manifest = json.loads(report_path.read_text(encoding='utf-8'))
+                    expected_kind = ('bmp_replication_report' if 'n_replications' in record['completed_study']
+                                     else 'bmp_study_report')
                     if (report_manifest.get('status') != 'complete'
-                            or report_manifest.get('kind') != 'bmp_study_report'
+                            or report_manifest.get('kind') != expected_kind
                             or report_manifest.get('study_manifest_sha256') != record['completed_study']['study_manifest_sha256']):
                         raise ValueError('Reporting did not publish a matching completed report')
                     record['report_manifest_sha256'] = _file_content_sha256(report_path)

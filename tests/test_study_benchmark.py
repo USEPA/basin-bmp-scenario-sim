@@ -293,6 +293,34 @@ def test_completed_benchmark_reports_real_counts_and_preserves_inputs(tmp_path, 
         assert result['report_output'] == {'files': 0, 'bytes': 0}
 
 
+def test_benchmark_measures_each_independent_replication(tmp_path):
+    """Verify aggregate counts, per-repeat storage and parent report identity.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated directory for the replicated study and benchmark outputs.
+    """
+    source = _study(tmp_path, 'compact')
+    config = yaml.safe_load(source.read_bytes())
+    config['independent_replications'] = {'count': 2}
+    source.write_text(yaml.safe_dump(config), encoding='utf-8')
+    output = tmp_path / 'benchmark'
+    path, code = benchmark.benchmark_study(source, output)
+    result = json.loads(path.read_bytes())
+    assert code == 0 and result['status'] == 'complete'
+    study = result['completed_study']
+    assert study['n_replications'] == 2
+    assert study['completed_inventories'] == study['completed_evaluations'] == 4
+    assert [row['replication'] for row in study['strategies']] == [1, 2]
+    for row in study['strategies']:
+        assert row['directory'] == f"replications/{row['replication']}/runs/one"
+        assert row['retained_evaluations'] == 2
+    report = output / 'run/report/replication_summary.json'
+    assert result['report_preserved_run_files'] is True
+    assert json.loads(report.read_bytes())['n_evaluations'] == study['completed_evaluations']
+
+
 def test_failed_study_keeps_measurement_and_does_not_report(tmp_path):
     """Retain a failed real execution's logs, measurements and partial results.
 
