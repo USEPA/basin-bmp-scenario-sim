@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from decimal import Decimal, InvalidOperation
+from itertools import islice, product
 from numbers import Integral
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
 
-from basin_bmp_sim.common.columns import COL_OID, COL_PATHWAY, COL_PID, COL_PID_DOWN
+from basin_bmp_sim.common.columns import COL_CPS, COL_OID, COL_PATHWAY, COL_PID, COL_PID_DOWN
 from basin_bmp_sim.common.distributions import statistic_columns
 from basin_bmp_sim.common.io import MissingInputTableError, read_csv_table, read_geopackage_table
 from basin_bmp_sim.common.table_normalization import (
@@ -634,3 +635,44 @@ def _normalize_pollutant_column(df: pd.DataFrame, col: str, label: str, logger: 
     except Exception as ex:
         raise ValueError(f"Failed to normalize pollutant labels in {label}: {ex}") from ex
     return df
+
+
+def _validate_statistical_coverage(
+    df: pd.DataFrame, required: Mapping[str, Iterable[Any]], label: str
+) -> None:
+    """Check each required statistical key against one index of the supplied rows.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Effective load-rate or efficiency rows, after resolving defaults.
+    required : mapping
+        Key columns and their ordered values. The iteration order determines
+        which missing combinations appear first in an error message.
+    label : str
+        Name of the input table to report in errors.
+
+    Raises
+    ------
+    ValueError
+        If any supplied key is duplicated or an expected combination is absent.
+    """
+    keys = list(required)
+    validate_unique_rows(df, keys, label)
+    supplied = df[keys]
+    if COL_CPS in keys:
+        # Compare CPS codes as integers without rewriting the input or its keys.
+        supplied = supplied.astype({COL_CPS: int})
+    # A null key cannot satisfy an explicit requirement, even for nullable dtypes.
+    available = set(supplied.dropna().itertuples(index=False, name=None))
+    absent = (key for key in product(*required.values()) if key not in available)
+    missing = list(islice(absent, 20))
+    if missing:
+        # Preserve the load-rate diagnostic for a blank pathway on direct calls.
+        preview = ", ".join(
+            f"{column}={value}"
+            for key in missing
+            for column, value in zip(keys, key)
+            if column != COL_PATHWAY or value or COL_CPS in keys
+        )
+        raise ValueError(f"{label} is missing required statistical-mode coverage: {preview}")

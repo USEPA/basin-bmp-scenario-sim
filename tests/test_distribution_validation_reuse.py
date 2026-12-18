@@ -259,3 +259,20 @@ def test_successful_rows_extract_and_convert_once_without_mutating_inputs(monkey
     assert [call.args[0] for call in numeric_check.call_args_list] == expected
     pd.testing.assert_frame_equal(frame, before)
     assert frame.attrs == before_attrs
+
+
+def test_annual_parameter_metadata_keeps_special_sampling_rules():
+    """Keep physical bounds distinct from the supported sampling rules."""
+    from basin_bmp_sim.common.parameter_bounds import CN_DOMAIN, IA_RATIO_DOMAIN, POSITIVE_DOMAIN
+    from basin_bmp_sim.science.annual.parameters import parameter_unit_kind, sampling_kind_for_parameter
+
+    for name, unit, domain, sampler in [
+        (" CN ", "dimensionless", CN_DOMAIN, "cn"),
+        ("ia_ratio", "fraction", IA_RATIO_DOMAIN, "ia_ratio"),
+        ("representative_mass_kg", "animal_mass", POSITIVE_DOMAIN, None),
+        ("load_multiplier_TP", "dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+        ("unregistered", None, None, None),
+    ]:
+        assert parameter_unit_kind(name) == unit
+        assert physical_parameter_domain(name) == domain
+        assert sampling_kind_for_parameter(name) == sampler

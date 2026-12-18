@@ -210,6 +210,15 @@ def _corrupt_record(root, case):
             database.execute('DELETE FROM evaluations WHERE inventory_id=? AND parameter_set_id=? AND replicate_id=?', (i, o, r))
         elif case == 'extra':
             database.execute('INSERT INTO evaluations VALUES (999,1,1,?)', (payload,))
+        elif case == 'duplicate':
+            # A rebuilt table can lose its primary key. Replace the next cell
+            # with a duplicate of the first, preserving the total row count.
+            database.execute('ALTER TABLE evaluations RENAME TO original')
+            database.execute('CREATE TABLE evaluations AS SELECT * FROM original')
+            database.execute('DROP TABLE original')
+            database.execute('DELETE FROM evaluations WHERE inventory_id=? AND parameter_set_id=? AND replicate_id=?',
+                             (i, o, r + 1))
+            database.execute('INSERT INTO evaluations VALUES (?,?,?,?)', (i, o, r, payload))
         elif case == 'consistent_physical':
             for saved_o, saved_r, saved_payload in database.execute(
                 'SELECT parameter_set_id,replicate_id,payload FROM evaluations WHERE inventory_id=?', (i,),
@@ -249,7 +258,7 @@ def _corrupt_record(root, case):
     (root / 'run_manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
 
 
-@pytest.mark.parametrize('case', ['missing', 'extra', 'key', 'payload_id', 'seed', 'physical_seed',
+@pytest.mark.parametrize('case', ['missing', 'extra', 'key', 'duplicate', 'payload_id', 'seed', 'physical_seed',
                                   'hash', 'cost', 'paired', 'metric', 'schema', 'impact', 'consistent_physical'])
 def test_rehashed_database_cannot_bypass_retained_record_validation(tmp_path, case):
     """Verify complete-grid and scientific meaning checks beyond file hashing.
@@ -266,7 +275,8 @@ def test_rehashed_database_cannot_bypass_retained_record_validation(tmp_path, ca
     stream_ensemble(strategy, evaluation, root, retention='compact')
     _corrupt_record(root, case)
     load_streaming_summary(root)  # Hashes and published counts alone still agree.
-    with pytest.raises(ValueError):
+    message = 'unexpected or duplicate coordinates' if case in ('key', 'duplicate') else None
+    with pytest.raises(ValueError, match=message):
         _analyze(tmp_path, dict(name='a', results_dir='stream'))
     assert not (tmp_path / 'report.json').exists()
 

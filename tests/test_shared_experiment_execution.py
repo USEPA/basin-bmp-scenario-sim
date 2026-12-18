@@ -11,7 +11,7 @@ from basin_bmp_sim.common import json_io
 from basin_bmp_sim.common.random_streams import evaluation_seed, experiment_evaluation_seed
 from basin_bmp_sim.config.evaluation import parse_evaluation
 from basin_bmp_sim.execution.evaluation import evaluate_inventory, open_evaluator
-from basin_bmp_sim.execution.experiments import iter_evaluation_replicates
+from basin_bmp_sim.execution.evaluation import iter_evaluation_replicates
 
 
 METRICS = [{"name": "export", "unit": "kg/yr", "spatial_support": "study_area",

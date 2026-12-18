@@ -13,7 +13,7 @@ from basin_bmp_sim.config.analysis import parse_analysis_options, parse_trajecto
 from basin_bmp_sim.contracts.evaluation import EVALUATION_SCHEMA_VERSION, MetricSpec
 from basin_bmp_sim.execution.generate_inventory import generate_inventories
 from basin_bmp_sim.execution.stream_inventory import stream_ensemble
-from basin_bmp_sim.outputs.evaluations import validate_evaluation_record
+from basin_bmp_sim.outputs.retained_evaluations import validate_evaluation_record
 from basin_bmp_sim.outputs.inventory_sources import load_inventory_source
 from basin_bmp_sim.outputs.retained_evaluations import load_retained_stream_results
 from basin_bmp_sim.science.accounting.bmp_summaries import BMPSummaryCollector

@@ -7,7 +7,9 @@ import pandas as pd
 import pytest
 
 from basin_bmp_sim.common.distributions import sample_stats_bounded, stats_from_row
+from basin_bmp_sim.common.statistics_validation import validate_named_parameter_stats
 from basin_bmp_sim.config.annual.bmp_response import _complete_plet_bmp_efficiency_coverage
+from basin_bmp_sim.config.input_distributions import validate_stats_rows
 from basin_bmp_sim.science.annual.inputs import _efficiency_statistics, _load_rate_statistics
 from test_sampling_additions import DummySampler
 
@@ -35,6 +37,44 @@ def test_same_fixed_seed_draws_under_equivalent_aliases(canonical, aliased):
         assert left._sample_from_stats(canonical) == right._sample_from_stats(aliased)
         assert sample_stats_bounded(left, canonical) == sample_stats_bounded(right, aliased)
     assert left.rng.random() == right.rng.random()
+
+
+@pytest.mark.parametrize("stats", [
+    dict(min=0., max=10., sd=1.),
+    dict(p0=0., p100=10., std=0.),
+    dict(minimum=0., maximum=10., std=1., avg=np.nan),
+    dict(min=0., max=10., p50=5., sd=1.),
+])
+def test_spread_without_mean_rejected_before_any_draw(stats):
+    """Require a center for supplied spread even when endpoints are present.
+
+    Parameters
+    ----------
+    stats : dict
+        Raw or normalized statistics with no populated mean.
+    """
+    table = pd.DataFrame([stats], index=[17])
+    with pytest.raises(ValueError, match="pollutant_load_rate row 17.*sd requires mean"):
+        validate_stats_rows(table, "pollutant_load_rate")
+    wide = {f"count_{key}": value for key, value in stats.items()}
+    with pytest.raises(ValueError, match="animals row 9.*count.*sd requires mean"):
+        validate_named_parameter_stats(wide, "count", "animals row 9")
+
+    sampler = DummySampler(42)
+    with pytest.raises(ValueError, match="sd requires mean"):
+        sampler._sample_from_stats(stats, kind="nonnegative")
+    with pytest.raises(ValueError, match="sd requires mean"):
+        sample_stats_bounded(sampler, stats, low=0., high=10.)
+    assert sampler.rng.random() == DummySampler(42).rng.random()
+
+
+def test_unpopulated_spread_preserves_uniform_sampling():
+    """An empty SD cell in a mixed table does not supply a spread."""
+    stats = dict(min=1., max=4., sd=np.nan)
+    validate_stats_rows(pd.DataFrame([stats]), "pollutant_load_rate")
+    sampler, control = DummySampler(7), DummySampler(7)
+    assert sampler._sample_from_stats(stats) == control.rng.uniform(1., 4.)
+    assert sample_stats_bounded(sampler, stats) == control.rng.uniform(1., 4.)
 
 
 def test_statistical_endpoint_aliases_preserve_deterministic_mean():

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from basin_bmp_sim.common.distributions import sample_group_key
-from basin_bmp_sim.common.sampling_groups import SharedDraws
+from basin_bmp_sim.common.distributions import SharedDraws, sample_group_key
 from basin_bmp_sim.science.random_streams import scientific_stream
 
 from .parameters import _EXCRETION_PARAMETERS, _animal_species, _finite

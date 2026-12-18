@@ -13,6 +13,7 @@ from basin_bmp_sim.config.annual.tables import (
     _merge_csvs,
     _normalize_pathway_column,
     _normalize_pollutant_column,
+    _validate_statistical_coverage,
 )
 from basin_bmp_sim.domain.practices import normalize_cps_column, validate_grassed_labels
 from basin_bmp_sim.config.input_distributions import validate_stats_rows
@@ -208,23 +209,11 @@ def validate_statistical_efficiency_coverage(
             "statistical mode requires pollutant_load_rate and bmp_efficiency to use the same pathways; "
             f"expected {sorted(expected)}, found {sorted(supplied)} in bmp_efficiency"
         )
-    validate_unique_rows(out, [COL_CPS, COL_POLLUTANT, COL_PATHWAY], CFG_BMP_EFFICIENCY)
-    missing = []
-    for cps_code in [int(value) for value in cps]:
-        for pollutant in [str(value) for value in pollutants]:
-            for pathway in pathways:
-                mask = (
-                    (out[COL_CPS].astype(int) == cps_code)
-                    & (out[COL_POLLUTANT] == pollutant)
-                    & (out[COL_PATHWAY] == pathway)
-                )
-                if not mask.any():
-                    missing.append((cps_code, pollutant, pathway))
-    if missing:
-        preview = ", ".join(
-            f"cps={cps_code}, pollutant={pollutant}, pathway={pathway}"
-            for cps_code, pollutant, pathway in missing[:20]
-        )
-        raise ValueError(f"bmp_efficiency is missing required statistical-mode coverage: {preview}")
+    required = {
+        COL_CPS: map(int, cps),
+        COL_POLLUTANT: map(str, pollutants),
+        COL_PATHWAY: pathways,
+    }
+    _validate_statistical_coverage(out, required, CFG_BMP_EFFICIENCY)
     validate_stats_rows(out, CFG_BMP_EFFICIENCY)
     return out.reset_index(drop=True)

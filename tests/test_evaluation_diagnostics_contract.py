@@ -423,3 +423,45 @@ def test_invalid_diagnostics_prevent_completed_run_publication(tmp_path, monkeyp
         stream_ensemble(source, configuration, tmp_path/'results', retention='detailed')
     assert model.calls == dict(ordinary=0, impacts=0, diagnostics=1, close=1)
     assert not (tmp_path/'results/run_manifest.json').exists()
+
+
+@pytest.mark.parametrize("retention", ["compact", "summary", "detailed"])
+def test_one_shot_detail_ids_preserve_requested_diagnostics(tmp_path, retention):
+    """Apply the retention rule to the IDs actually present in an iterator.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Directory for the test strategy and SQLite outputs.
+    retention : str
+        Record retention level being exercised.
+    """
+    import sqlite3
+
+    source, evaluation = tmp_path / "strategy.yaml", tmp_path / "evaluation.yaml"
+    source.write_text(yaml.safe_dump(strategy()), encoding="utf-8")
+    evaluation.write_text(yaml.safe_dump({
+        "schema_version": 1, "evaluation_base_seed": 42, "diagnostics": True,
+        "factory": "test_evaluation_diagnostics_contract:create_unpaired_evaluator",
+        "metrics": [dict(asdict(UNPAIRED[0]), location_ids=["L"])],
+    }), encoding="utf-8")
+    target = tmp_path / "run"
+    if retention != "detailed":
+        for empty in ([], iter(())):
+            with pytest.raises(ValueError, match="diagnostics require detailed retention"):
+                stream_ensemble(source, evaluation, target, retention=retention, detail_ids=empty)
+            assert not target.exists()
+    with pytest.raises(ValueError, match="detail_id"):
+        stream_ensemble(source, evaluation, target, retention=retention, detail_ids=iter([0]))
+    assert not target.exists()
+
+    ids = [] if retention == "detailed" else [2, 2]
+    stream_ensemble(source, evaluation, target, retention=retention, detail_ids=iter(ids))
+    db = sqlite3.connect(target / "stream.sqlite")
+    try:
+        rows = list(db.execute("SELECT inventory_id, payload FROM evaluations ORDER BY inventory_id"))
+    finally:
+        db.close()
+    assert len(rows) == (1 if retention == "summary" else 3)
+    retained = [key for key, row in rows if "diagnostics" in json.loads(row)]
+    assert retained == ([1, 2, 3] if retention == "detailed" else [2])

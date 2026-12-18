@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import pickle
 import sqlite3
+from unittest.mock import Mock, call
 
 import pytest
 import yaml
@@ -150,11 +151,16 @@ def test_analysis_uses_one_snapshot_and_no_repeated_record_materialization(tmp_p
         strategies=[dict(name='test', results_dir=root.name)], targets=configuration['targets'],
     )), encoding='utf-8')
     counts = _reading_counts(monkeypatch)
+    decode = Mock(wraps=retained_evaluations.decode_yaml)
+    for module in (inventory_sources, retained_evaluations):
+        monkeypatch.setattr(module, 'decode_yaml', decode)
     report = analyze_strategies(analysis, tmp_path/'report.json')
     assert json.loads(report.read_text(encoding='utf-8'))['analysis_mode'] == mode
     assert counts['database_hashes'] == 2
     assert counts['connections'] == 1
     assert counts['evaluation_decodes'] == decoded
+    strategy_call = call((root / 'resolved_strategy.yaml').read_bytes())
+    assert decode.call_args_list.count(strategy_call) == (1 if mode == 'records' else 0)
 
 
 def test_saved_source_construction_reuses_the_completed_read_session(tmp_path, monkeypatch):

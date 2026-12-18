@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from basin_bmp_sim.analysis.decision_support import implementation_summary, decision_summary
-from basin_bmp_sim.analysis.pareto import pareto_flags
+from basin_bmp_sim.analysis.strategy_comparison import pareto_flags
 from basin_bmp_sim.execution.analyze_inventory import analyze_strategies
 from basin_bmp_sim.execution.generate_inventory import generate_inventories
 from basin_bmp_sim.execution.stream_inventory import stream_ensemble

@@ -108,6 +108,8 @@ def test_wetland_treats_noneligible_upstream_domain():
     (lambda c: c["parcels"][0].update(downstream_pid="a"), "cycle"),
     (lambda c: c["parcels"][1].update(pid="a"), "Duplicate parcel"),
     (lambda c: c["practices"][0]["cost_components"][0].update(statistics={"mean": 2}), "needs value"),
+    (lambda c: c["practices"][0]["cost_components"][0].update(
+        statistics={"min": 0, "max": 10, "sd": 1}), "CPS 340 cost.*sd requires mean"),
     (lambda c: c["practices"][0]["cost_components"][0].update(statistics={"value": -1}), "nonnegative"),
     (lambda c: c["practices"][0]["cost_components"][0].update(unit="usd/m"), "realized design length"),
 ])

@@ -97,12 +97,12 @@ def implementation_summary(inventories, parcels, practices, features=()):
 
 
 def _count(mapping, key, amount=1):
-    """Increment a named decision counter in place.
+    """Increment a decision or implementation counter in place.
 
     Parameters
     ----------
     mapping : dict
-        Mutable mapping containing decision counts.
+        Mutable mapping containing counts.
     key : str
         Counter name.
     amount : int
@@ -144,7 +144,8 @@ def update_decisions(state, row, targets, budget, effectiveness, add_ratio):
     for name, hit in hits.items():
         _count(state.setdefault('targets', {}), name, int(hit))
     if hits:
-        _count(state, 'all_targets', int(all(hits.values())))
+        all_attained = all(hits.values())
+        _count(state, 'all_targets', int(all_attained))
     if budget is not None or effectiveness is not None:
         cost = inventory_cost_usd(row)
     if budget is not None:
@@ -156,8 +157,8 @@ def update_decisions(state, row, targets, budget, effectiveness, add_ratio):
             pair[0] += int(hit and within is True)
             pair[1] += int(hit and within is None)
         if hits:
-            _count(state, 'joint_all_yes', int(all(hits.values()) and within is True))
-            _count(state, 'joint_all_unknown', int(all(hits.values()) and within is None))
+            _count(state, 'joint_all_yes', int(all_attained and within is True))
+            _count(state, 'joint_all_unknown', int(all_attained and within is None))
     if effectiveness is not None:
         benefit = signed_benefit(metric_value(row, effectiveness), effectiveness)
         e = state.setdefault('effectiveness', {'positive': 0, 'nonpositive': 0, 'unknown': 0, 'ratios': []})

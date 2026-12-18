@@ -75,7 +75,9 @@ def apply_config_defaults(cfg: Dict[str, Any]) -> None:
     """
     _set_case_insensitive_default(cfg, CFG_BMP_FAIL_RATE, 0.0)
     _set_case_insensitive_default(cfg, CFG_BMP_FAIL_REDUCTION, DEFAULT_BMP_FAIL_REDUCTION)
-    _set_case_insensitive_default(cfg, CFG_LOAD_GENERATION, {})
+    # A supplied null must reach formulation validation like any other wrong type.
+    if not any(str(key).lower() == CFG_LOAD_GENERATION for key in cfg):
+        cfg[CFG_LOAD_GENERATION] = {}
 
 
 def _resolve_config_path_value(value: Any, base_dir: Path) -> Any:

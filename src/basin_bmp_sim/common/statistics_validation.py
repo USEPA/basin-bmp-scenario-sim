@@ -7,7 +7,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from basin_bmp_sim.common.distributions import stats_from_row
+from basin_bmp_sim.common.distributions import require_mean_for_sd, stats_from_row
 from basin_bmp_sim.common.table_normalization import is_nonblank
 
 
@@ -80,7 +80,7 @@ def validate_named_parameter_stats(
     stats = stats_from_row({"parameter": name, **supplied})
     if not stats:
         raise ValueError(f"{label}: {name} has no supported distribution statistics")
-    validate_numeric_stats(stats, f"{label} row 0")
+    validate_numeric_stats(stats, f"{label} {name}")
     for statistic, value in stats.items():
         if statistic == "sd":
             continue
@@ -152,6 +152,7 @@ def validate_numeric_stats(stats: Mapping[str, float], label: str) -> None:
     percentiles = sorted((q, stats[f"p{q}"]) for q in range(1, 100) if f"p{q}" in stats)
     if has_sd and float(stats["sd"]) < 0.0:
         raise ValueError(f"{label} sd must be >= 0")
+    require_mean_for_sd(stats, label)
     if has_min != has_max:
         raise ValueError(f"{label} must provide both min and max when either is supplied")
     if has_min and float(stats["min"]) > float(stats["max"]):

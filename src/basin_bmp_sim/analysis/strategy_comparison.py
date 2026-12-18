@@ -11,8 +11,13 @@ from basin_bmp_sim.analysis.experiment_analysis import summarize_experiment
 from basin_bmp_sim.analysis.objectives import signed_benefit
 from basin_bmp_sim.config.analysis import parse_targets, parse_trajectory
 from basin_bmp_sim.contracts.evaluation import parse_metrics
-from basin_bmp_sim.analysis.pareto import pareto_flags
 from basin_bmp_sim.common.validation import finite
+
+
+_IMPLEMENTATION_KEYS = (
+    'n_inventories', 'bmp_count', 'total_cost_usd', 'stop_reasons', 'practices',
+    'parcels', 'eligible_pairs', 'features', 'feature_pairs',
+)
 
 
 def _exact_distributions(results, metrics):
@@ -94,16 +99,12 @@ def streaming_strategy_row(name, stream_dir, manifest_sha256, manifest, summary,
     for spec in objectives:
         statistic = summary['metrics'][spec['metric']][spec['location']][spec['quantity']]
         means.append(finite(statistic.get('pooled', statistic)['mean'], 'objective mean'))
-    implementation_keys = (
-        'n_inventories', 'bmp_count', 'total_cost_usd', 'stop_reasons', 'practices',
-        'parcels', 'eligible_pairs', 'features', 'feature_pairs',
-    )
     row = {
         'name': name,
         'analysis_method': 'published_summary',
         'results_dir': str(stream_dir),
         'results_manifest_sha256': manifest_sha256,
-        'evaluated_implementation': {key: summary[key] for key in implementation_keys if key in summary},
+        'evaluated_implementation': {key: summary[key] for key in _IMPLEMENTATION_KEYS if key in summary},
         'metrics_schema': [asdict(metric) for metric in metrics],
         'metrics': summary['metrics'],
         'decisions': summary['decisions'],
@@ -158,9 +159,12 @@ def _retained_scientific_fields(results, metrics, inventory_ids, experiment,
         'distributions': _exact_distributions(results, metrics),
     }
     if experiment is not None:
-        summary = summarize_experiment(results, metrics, inventory_ids,
-                                       experiment['parameter_sets'], experiment['replicates'], targets,
-                                       parameter_draws=experiment.get('parameter_draws'))
+        # The decisions above and below include target counts and budget outcomes.
+        # Request only crossed statistics here to avoid a second set of target passes.
+        summary = summarize_experiment(
+            results, metrics, inventory_ids, experiment['parameter_sets'], experiment['replicates'],
+            targets=(), parameter_draws=experiment.get('parameter_draws'),
+        )
         row['uncertainty_metrics'] = summary['metrics']
         by_parameter_set = defaultdict(list)
         for result in results:
@@ -259,9 +263,7 @@ def retained_streaming_strategy_row(name, stream_dir, retained, targets, budget,
         population. Physical spatial summaries retain their original support.
     """
     manifest, summary = retained.manifest, retained.summary
-    implementation_keys = ('n_inventories', 'bmp_count', 'total_cost_usd', 'stop_reasons',
-                           'practices', 'parcels', 'eligible_pairs', 'features', 'feature_pairs')
-    implementation = {key: summary[key] for key in implementation_keys if key in summary}
+    implementation = {key: summary[key] for key in _IMPLEMENTATION_KEYS if key in summary}
     physical = {row['realization_id']: row for row in retained.records}
     implementation.update(summarize_inventory_attributes([physical[i] for i in retained.inventory_ids]))
     row = {
@@ -281,6 +283,27 @@ def retained_streaming_strategy_row(name, stream_dir, retained, targets, budget,
     if manifest['experiment'] is not None:
         row.update(experiment=manifest['experiment'], sampled_parameters=manifest['sampled_parameters'])
     return row
+
+
+def pareto_flags(rows):
+    """All columns are minimized; equal objective vectors do not dominate.
+
+    Parameters
+    ----------
+    rows : sequence of sequence of float
+        Nonempty rectangular objective matrix; every column is minimized.
+
+    Returns
+    -------
+    list of bool
+        Whether each objective vector is nondominated by the other vectors.
+    """
+    rows = [tuple(finite(v, 'Pareto objective') for v in row) for row in rows]
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError('Pareto objectives require a nonempty rectangular matrix')
+    return [not any(all(b <= a for a, b in zip(row, other)) and
+                    any(b < a for a, b in zip(row, other)) for other in rows)
+            for row in rows]
 
 
 def pareto_comparison(rows, objectives, digits):

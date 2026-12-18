@@ -36,7 +36,7 @@ FORMULATIONS: dict[str, Formulation] = {
 }
 
 
-def select_formulation(cfg: Mapping[str, Any]) -> Formulation:
+def select_formulation(cfg: Mapping[str, Any], *, default_mode: str = "statistical") -> Formulation:
     """Choose the registered definition compatible with the configuration.
 
     Parameters
@@ -44,6 +44,8 @@ def select_formulation(cfg: Mapping[str, Any]) -> Formulation:
     cfg : mapping
         Annual scientific configuration with optional formulation identifier
         and a ``load_generation.mode`` declaration.
+    default_mode : str, optional
+        Mode of the prepared inputs or worker when no mode was supplied.
 
     Returns
     -------
@@ -51,20 +53,20 @@ def select_formulation(cfg: Mapping[str, Any]) -> Formulation:
         Registered formulation definition consistent with the configured
         baseline mode and any explicit formulation identifier.
     """
-    simulation = cfg.get("simulation") or {}
+    simulation = cfg.get("simulation", {})
     if not isinstance(simulation, dict):
         raise ValueError("simulation must be a mapping")
     unknown = set(simulation) - {"formulation", "bmp_methods"}
     if unknown:
-        raise ValueError(f"Unknown simulation options: {sorted(unknown)}")
-    loading = cfg.get("load_generation") or {}
+        raise ValueError(f"Unknown simulation options: {sorted(unknown, key=str)}")
+    loading = cfg.get("load_generation", {})
     if not isinstance(loading, dict):
         raise ValueError("load_generation must be a mapping")
-    mode = str(loading.get("mode", "statistical")).strip().lower()
-    requested = simulation.get("formulation") or {
+    mode = str(loading.get("mode", default_mode)).strip().lower()
+    requested = simulation.get("formulation", {
         "plet_rusle": "plet_rusle_annual_v1", "statistical": "statistical_annual_v1"
-    }.get(mode)
-    if requested not in FORMULATIONS:
+    }.get(mode))
+    if not isinstance(requested, str) or requested not in FORMULATIONS:
         raise ValueError(
             f"Unsupported model formulation {requested!r}; "
             f"supported: {sorted(FORMULATIONS)}"
@@ -75,7 +77,7 @@ def select_formulation(cfg: Mapping[str, Any]) -> Formulation:
             f"Formulation {requested!r} requires load_generation.mode="
             f"{form.baseline_mode!r}; got {mode!r}"
         )
-    methods = simulation.get("bmp_methods") or {}
+    methods = simulation.get("bmp_methods", {})
     if not isinstance(methods, dict):
         raise ValueError("simulation.bmp_methods must be a mapping")
     for kind, method in methods.items():

@@ -121,7 +121,7 @@
   </text>
   <line x1="1260" y1="433" x2="1670" y2="433" stroke="#dfe6ee" stroke-width="1" />
   <text x="1260" y="453" fill="#526579" font-size="15" font-family="DejaVu Sans Mono, monospace" font-weight="400" text-anchor="start">
-    <tspan x="1260" dy="0">execution.experiments / evaluation</tspan>
+    <tspan x="1260" dy="0">execution.evaluation</tspan>
     <tspan x="1260" dy="20">contracts.evaluation</tspan>
   </text>
   <rect x="1240" y="625" width="450" height="245" rx="14" fill="white" stroke="#245f9c" stroke-width="1.5" />

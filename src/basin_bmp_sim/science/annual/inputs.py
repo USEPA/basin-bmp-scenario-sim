@@ -16,18 +16,35 @@ from basin_bmp_sim.common.logging import log_scope
 from basin_bmp_sim.science.afo.excretion import validate_excretion_groups
 from basin_bmp_sim.science.annual.shared_inputs import validate_load_groups, validate_plet_groups
 from basin_bmp_sim.config.keys import LOAD_MODE_PLET_RUSLE, LOAD_MODE_STATISTICAL
-from basin_bmp_sim.domain.annual_input_keys import (
-    DATA_BMP_EFFICIENCY, DATA_CPS, DATA_DELIVERY_RATIOS,
-    DATA_GROUNDWATER_CONCENTRATIONS, DATA_LOAD_GENERATION, DATA_OUTLET_LOC,
-    DATA_OUTLET_MEAN, DATA_OUTLET_TARGET, DATA_PARCEL_DOWN_MAP, DATA_PARCEL_OUT_MAP,
-    DATA_PARCELS, DATA_PATHWAYS, DATA_PLET_INPUTS, DATA_POLLUTANT_CONCENTRATIONS,
-    DATA_POLLUTANT_LOAD_RATE, DATA_POLLUTANT_LOAD_RATE_IS_AGGREGATE,
-    DATA_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS, DATA_POLLUTANTS, DATA_RUSLE_INPUTS,
-)
 from basin_bmp_sim.domain.landscape import fingerprint_upstream
 from basin_bmp_sim.domain.parcel_graph import immediate_upstream_indices
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import PLET_PATHWAY_VALUES
 from basin_bmp_sim.science.formulations.builder import validate_formulation_selection
+from basin_bmp_sim.science.formulations.registry import select_formulation
+
+
+# Keys in the prepared annual table mapping.
+DATA_PARCELS = "parcels"
+DATA_PARCEL_DOWN_MAP = "parcel_down_map"
+DATA_PARCEL_OUT_MAP = "parcel_out_map"
+DATA_POLLUTANTS = "pollutants"
+DATA_CPS = "cps"
+DATA_OUTLET_LOC = "outlet_loc"
+DATA_OUTLET_TARGET = "outlet_target"
+DATA_OUTLET_MEAN = "outlet_mean"
+DATA_BMP_EFFICIENCY = "bmp_eff"
+DATA_POLLUTANT_LOAD_RATE = "pollutant_load_rate"
+DATA_DELIVERY_RATIOS = "delivery_ratios"
+DATA_AVG_AREA_HA = "avg_area_ha"
+DATA_AVG_PERIM_M = "avg_perim_m"
+DATA_LOAD_GENERATION = "load_generation"
+DATA_PLET_INPUTS = "plet_inputs"
+DATA_RUSLE_INPUTS = "rusle_inputs"
+DATA_POLLUTANT_CONCENTRATIONS = "pollutant_concentrations"
+DATA_GROUNDWATER_CONCENTRATIONS = "groundwater_concentrations"
+DATA_PATHWAYS = "pathways"
+DATA_POLLUTANT_LOAD_RATE_PATHWAY_FRACTIONS = "pollutant_load_rate_pathway_fractions"
+DATA_POLLUTANT_LOAD_RATE_IS_AGGREGATE = "pollutant_load_rate_is_aggregate"
 
 
 def _outlet_values(table, column):
@@ -258,13 +275,14 @@ class PreparedAnnualInputs:
             pathway distributions, outlet delivery factors, AFO inputs, and
             registered formulation settings.
         """
-        if cfg.get("simulation") is not None:
-            selection_cfg = dict(cfg)
-            generation = dict(selection_cfg.get("load_generation") or {})
-            generation.setdefault("mode", (data.get(DATA_LOAD_GENERATION) or {}).get(
-                "mode", data.get("load_generation_mode", "statistical")))
-            selection_cfg["load_generation"] = generation
-            validate_formulation_selection(selection_cfg)
+        if "simulation" in cfg or "load_generation" in cfg:
+            loaded_mode = (data.get(DATA_LOAD_GENERATION) or {}).get(
+                "mode", data.get("load_generation_mode", "statistical"))
+            mode = str(loaded_mode).strip().lower()
+            # Resolve executable overrides only when the user declares them.
+            select = validate_formulation_selection if "simulation" in cfg else select_formulation
+            if select(cfg, default_mode=mode).baseline_mode != mode:
+                raise ValueError("load_generation.mode disagrees with prepared annual inputs")
 
         with log_scope(label="prepare_lookup_tables", logger=logger):
             parcels = data[DATA_PARCELS]

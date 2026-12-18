@@ -14,11 +14,12 @@ from tempfile import TemporaryDirectory
 from basin_bmp_sim.common.paths import validate_output_paths
 from basin_bmp_sim.common.validation import integer
 from basin_bmp_sim.verification.acceptance import accept_study
-from basin_bmp_sim.verification.evidence_io import write_report
 from basin_bmp_sim.verification.portability import verify_portability
-from basin_bmp_sim.verification.release_evidence import source_identity
+from basin_bmp_sim.verification.release_evidence import prepared_identity, source_identity
 from basin_bmp_sim.verification.release_gate import evaluate_release_gate
-from basin_bmp_sim.verification.report_contract import IDENTITY_FIELDS, validate_report_contract
+from basin_bmp_sim.verification.report_contract import (
+    IDENTITY_FIELDS, validate_report_contract, write_report,
+)
 from basin_bmp_sim.verification.study_inputs import prepare_verification_study
 
 
@@ -70,7 +71,7 @@ def run_local_verification(study_path, evidence_dir, *, workers=2):
     destination = Path(evidence_dir).expanduser().resolve()
     acceptance_path, portability_path = destination / 'acceptance.json', destination / f'{system.lower()}.json'
     validate_output_paths([acceptance_path, portability_path], prepared.protected)
-    expected = source_identity(prepared.source)
+    expected = prepared_identity(prepared)
     other_system = 'Windows' if system == 'Linux' else 'Linux'
     other_path = destination / f'{other_system.lower()}.json'
     if other_path.exists():

@@ -2,11 +2,13 @@
 import copy
 import logging
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from basin_bmp_sim.science.annual import evaluator as adapter
+from basin_bmp_sim.config.annual import inputs as annual_inputs
 from basin_bmp_sim.contracts.evaluation import MetricSpec
 from basin_bmp_sim.execution.evaluation import evaluate_inventory
 from basin_bmp_sim.bmp_generation.strategy import BMPStrategy
@@ -166,6 +168,41 @@ def test_factory_rejects_undeclared_nested_scientific_input(tmp_path):
     model.write_text('parcels: parcels.gpkg\n', encoding='utf-8')
     with pytest.raises(ValueError, match='Undeclared annual scientific input'):
         adapter.create_evaluator({}, {'model_config': model})
+
+
+def test_annual_configuration_checked_once_per_entry_point(tmp_path, monkeypatch):
+    """Check factory overrides and direct caller settings before opening tables.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Directory for the annual configuration file.
+    monkeypatch : pytest.MonkeyPatch
+        Record both entry points and stop at the first dataset read.
+    """
+    config = tmp_path / 'model.yaml'
+    config.write_text('BMP_FAIL_RATE: 0.1\n', encoding='utf-8')
+    files = {'model_config': config}
+    normalize = Mock(wraps=adapter.normalize_config)
+    validate = Mock(wraps=adapter.validate_config)
+    for module in (adapter, annual_inputs):
+        monkeypatch.setattr(module, 'normalize_config', normalize)
+        monkeypatch.setattr(module, 'validate_config', validate)
+    domain = Mock(side_effect=FileNotFoundError('domain read'))
+    monkeypatch.setattr(annual_inputs.spatial, '_load_domain', domain)
+    with pytest.raises(FileNotFoundError, match='domain read'):
+        adapter.create_evaluator({'bmp_fail_rate': 0.7}, files)
+    normalize.assert_called_once()
+    validate.assert_called_once()
+    assert validate.call_args.args[0]['bmp_fail_rate'] == 0.7
+    with pytest.raises(ValueError, match='bmp_fail_rate'):
+        adapter.create_evaluator({'bmp_fail_rate': 1.1}, files)
+    with pytest.raises(ValueError, match='feedlot_practice_codes'):
+        adapter.create_evaluator({'feedlot_practice_codes': [340]}, files)
+    with pytest.raises(ValueError, match='bmp_fail_rate'):
+        annual_inputs.load_and_validate_all({'BMP_FAIL_RATE': -0.1}, logging.getLogger(__name__))
+    assert normalize.call_count == validate.call_count == 4
+    domain.assert_called_once()
 
 
 def test_both_annual_formulations_through_ensemble_runner(inputs, tmp_path):
