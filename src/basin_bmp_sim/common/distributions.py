@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from basin_bmp_sim.common.table_normalization import is_nonblank
 
+import math
 import re
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
 
@@ -205,6 +206,20 @@ def stats_from_row(
     return convert_row_statistics(row, out, expected_kind=expected_kind)
 
 
+def require_mean_for_sd(stats: Mapping[str, float], label: str) -> None:
+    """Prevent a supplied spread from being ignored by another distribution.
+
+    Parameters
+    ----------
+    stats : mapping
+        Canonical statistics after removing empty cells and resolving aliases.
+    label : str
+        Input or sampler context for diagnostics.
+    """
+    if "sd" in stats and "mean" not in stats:
+        raise ValueError(f"{label}: sd requires mean")
+
+
 def _sampling_statistics(
     stats: Mapping[str, Any], *, expected_kind: Optional[str] = None,
 ) -> Mapping[str, float]:
@@ -223,10 +238,11 @@ def _sampling_statistics(
     mapping of str to float
         Canonical statistics for read-only use by the sampler.
     """
-    if all(key in _CANONICAL_STATS and isinstance(value, (float, int)) and value == value
-           for key, value in stats.items()):
-        return stats
-    return stats_from_row(stats, expected_kind=expected_kind)
+    if not all(key in _CANONICAL_STATS and isinstance(value, (float, int)) and value == value
+               for key, value in stats.items()):
+        stats = stats_from_row(stats, expected_kind=expected_kind)
+    require_mean_for_sd(stats, "Insufficient distribution statistics to sample")
+    return stats
 
 
 def sample_group_key(row: Mapping[str, Any], *, pid: str, variable: str) -> Tuple[str, str]:
@@ -254,6 +270,58 @@ def sample_group_key(row: Mapping[str, Any], *, pid: str, variable: str) -> Tupl
     if is_nonblank(raw):
         return variable, f"group:{str(raw).strip()}"
     return variable, f"pid:{pid}"
+
+
+class SharedDraws:
+    """Compare effective rows within one scientific sampling process."""
+
+    def __init__(self) -> None:
+        """Start a fresh registry for an independent cache of shared values."""
+        self._rows: dict[tuple[str, str], tuple[dict, str]] = {}
+
+    def check(self, key: tuple[str, str], stats: Mapping[str, Any], source: str) -> None:
+        """Reject a shared value defined by incompatible rows.
+
+        Parameters
+        ----------
+        key : tuple of str
+            Variable and group from the sampler's own cache key. Independent
+            parcel or cohort draws are ignored.
+        stats : mapping
+            Effective statistics after alias resolution and unit conversion,
+            or a normalized fixed classification.
+        source : str
+            Row description including the parcel or cohort identity.
+
+        Raises
+        ------
+        ValueError
+            If another row requesting the same draw has different statistics.
+        """
+        variable, group = key
+        if not group.startswith("group:"):
+            return
+        spec = {name: value for name, value in stats.items() if name != "sample_group"}
+        prior = self._rows.get(key)
+        if prior is None:
+            self._rows[key] = (spec, source)
+            return
+        first, origin = prior
+        # Permit floating-point roundoff from converting equivalent units.
+        # No absolute tolerance, so positive spread cannot become zero.
+        if first.keys() == spec.keys() and all(
+            value == first[name] or (
+                not isinstance(value, str) and not isinstance(first[name], str)
+                and math.isclose(value, first[name], rel_tol=1e-15, abs_tol=0.)
+            )
+            for name, value in spec.items()
+        ):
+            return
+        raise ValueError(
+            f"Conflicting sample_group {group[6:]!r} for {variable}: "
+            f"{origin} specifies {first}, {source} specifies {spec}. "
+            "Supply identical statistics in compatible units or use separate groups."
+        )
 
 
 def sample_stats_bounded(

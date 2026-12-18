@@ -33,6 +33,38 @@ class EvaluationPlan:
     trajectory: dict | None
     diagnostics: bool = False
 
+    def validate_retention(self, retention, detail_ids):
+        """Require a place to store requested diagnostics before execution.
+
+        Parameters
+        ----------
+        retention : str
+            Validated retention mode for this run.
+        detail_ids : collection of int
+            Selected IDs after consuming any one-shot iterable.
+        """
+        if self.diagnostics and retention != 'detailed' and not detail_ids:
+            raise ValueError('Scientific diagnostics require detailed retention or selected detail_ids')
+
+
+def factory_name(value) -> str:
+    """Validate a configured evaluator name without importing its module.
+
+    Parameters
+    ----------
+    value : str
+        Configured factory identifier.
+
+    Returns
+    -------
+    str
+        Validated module and callable separated by a colon.
+    """
+    factory = text(value, "factory")
+    if not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", factory):
+        raise ValueError("factory must be an importable module:callable")
+    return factory
+
 
 def parse_evaluation(config) -> EvaluationPlan:
     """Validate one authoritative evaluation definition for every runner.
@@ -64,9 +96,7 @@ def parse_evaluation(config) -> EvaluationPlan:
         raise ValueError("Unsupported evaluation configuration schema")
     seed = integer(config["evaluation_base_seed"], "evaluation_base_seed", high=2**64-1)
     metrics = parse_metrics(config["metrics"])
-    factory = text(config["factory"], "factory")
-    if not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", factory):
-        raise ValueError("factory must be an importable module:callable")
+    factory = factory_name(config["factory"])
     parameters, inputs = config.get("parameters", {}), config.get("input_files", {})
     if not isinstance(parameters, dict) or not isinstance(inputs, dict):
         raise ValueError("parameters and input_files must be mappings")

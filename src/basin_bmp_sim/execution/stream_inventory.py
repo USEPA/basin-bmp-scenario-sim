@@ -131,8 +131,8 @@ def stream_ensemble(strategy_path, evaluation_path, output_dir, *, retention='co
         landscape_sources = ()
     config, evaluation_hash = _read_yaml(evaluation)
     plan = parse_evaluation(config)
-    if plan.diagnostics and retention != 'detailed' and not detail_ids:
-        raise ValueError('Scientific diagnostics require detailed retention or selected detail_ids')
+    detailed = sorted({integer(i, 'detail_id', 1) for i in detail_ids})
+    plan.validate_retention(retention, detailed)
     seed, metrics = plan.base_seed, plan.metrics
     targets, trajectory_config = plan.targets, plan.trajectory
     effectiveness = validate_objective(cost_effectiveness, metrics, effectiveness=True) if cost_effectiveness is not None else None
@@ -198,7 +198,6 @@ def stream_ensemble(strategy_path, evaluation_path, output_dir, *, retention='co
         seed_policy = saved_source.seed_policy
         worker_source = saved_source
         strategy_bytes = saved_source.strategy_bytes
-    detailed = sorted(set(integer(i, 'detail_id', 1) for i in detail_ids))
     if any(i not in ids for i in detailed):
         raise ValueError('Detailed inventory ID is not selected for evaluation')
     if snapshot() != provenance:

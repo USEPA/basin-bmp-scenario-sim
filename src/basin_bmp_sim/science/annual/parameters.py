@@ -40,61 +40,54 @@ def aggregate_pathway_fractions(inputs: Any, pol_idx: int) -> Mapping[str, float
     return fractions
 
 
-_PARAMETER_KINDS: dict[str, str] = {
-    "annual_precip_in": "precip",
-    "avg_rain_in": "event_precip",
-    "rain_days": "days_per_year",
-    "rain_correction_fraction": "fraction",
-    "runoff_day_fraction": "fraction",
-    "cn": "dimensionless",
-    "ia_ratio": "fraction",
-    "infiltration_fraction": "fraction",
-    "runoff_multiplier": "dimensionless",
-    "groundwater_multiplier": "dimensionless",
-    "r": "rusle_r",
-    "k": "rusle_k",
-    "ls": "dimensionless",
-    "c": "dimensionless",
-    "p": "dimensionless",
-    "sdr": "fraction",
-    "sediment_multiplier": "dimensionless",
-    "sediment_delivery_multiplier": "dimensionless",
-    "sediment_n_pct": "percent",
-    "sediment_p_pct": "percent",
-    "enrichment_ratio": "dimensionless",
-    "fraction_subsurface_shallow": "fraction",
-    "tn_kg_1000kg_day": "excretion_rate",
-    "tp_kg_1000kg_day": "excretion_rate",
-    "representative_mass_kg": "animal_mass",
+# Each parameter has an explicit unit, physical domain and sampling rule.
+# A physical bound alone does not imply a distribution for that parameter.
+_PARAMETER_SPECS: dict[str, tuple[str, ParameterBounds, str | None]] = {
+    "annual_precip_in": ("precip", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "avg_rain_in": ("event_precip", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "rain_days": ("days_per_year", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "rain_correction_fraction": ("fraction", FRACTION_DOMAIN, "fraction"),
+    "runoff_day_fraction": ("fraction", FRACTION_DOMAIN, "fraction"),
+    "cn": ("dimensionless", CN_DOMAIN, "cn"),
+    "ia_ratio": ("fraction", IA_RATIO_DOMAIN, "ia_ratio"),
+    "infiltration_fraction": ("fraction", FRACTION_DOMAIN, "fraction"),
+    "runoff_multiplier": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "groundwater_multiplier": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "r": ("rusle_r", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "k": ("rusle_k", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "ls": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "c": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "p": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "sdr": ("fraction", FRACTION_DOMAIN, "fraction"),
+    "sediment_multiplier": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "sediment_delivery_multiplier": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "sediment_n_pct": ("percent", PERCENT_DOMAIN, "percent"),
+    "sediment_p_pct": ("percent", PERCENT_DOMAIN, "percent"),
+    "enrichment_ratio": ("dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "fraction_subsurface_shallow": ("fraction", FRACTION_DOMAIN, "fraction"),
+    "tn_kg_1000kg_day": ("excretion_rate", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "tp_kg_1000kg_day": ("excretion_rate", NONNEGATIVE_DOMAIN, "nonnegative"),
+    "representative_mass_kg": ("animal_mass", POSITIVE_DOMAIN, None),
 }
 
-_PARAMETER_PHYSICAL_DOMAINS: dict[str, ParameterBounds] = {
-    "annual_precip_in": NONNEGATIVE_DOMAIN,
-    "avg_rain_in": NONNEGATIVE_DOMAIN,
-    "rain_days": NONNEGATIVE_DOMAIN,
-    "rain_correction_fraction": FRACTION_DOMAIN,
-    "runoff_day_fraction": FRACTION_DOMAIN,
-    "cn": CN_DOMAIN,
-    "ia_ratio": IA_RATIO_DOMAIN,
-    "infiltration_fraction": FRACTION_DOMAIN,
-    "runoff_multiplier": NONNEGATIVE_DOMAIN,
-    "groundwater_multiplier": NONNEGATIVE_DOMAIN,
-    "r": NONNEGATIVE_DOMAIN,
-    "k": NONNEGATIVE_DOMAIN,
-    "ls": NONNEGATIVE_DOMAIN,
-    "c": NONNEGATIVE_DOMAIN,
-    "p": NONNEGATIVE_DOMAIN,
-    "sdr": FRACTION_DOMAIN,
-    "sediment_multiplier": NONNEGATIVE_DOMAIN,
-    "sediment_delivery_multiplier": NONNEGATIVE_DOMAIN,
-    "sediment_n_pct": PERCENT_DOMAIN,
-    "sediment_p_pct": PERCENT_DOMAIN,
-    "enrichment_ratio": NONNEGATIVE_DOMAIN,
-    "fraction_subsurface_shallow": FRACTION_DOMAIN,
-    "tn_kg_1000kg_day": NONNEGATIVE_DOMAIN,
-    "tp_kg_1000kg_day": NONNEGATIVE_DOMAIN,
-    "representative_mass_kg": POSITIVE_DOMAIN,
-}
+
+def _parameter_spec(parameter):
+    """Resolve a fixed or pollutant-specific parameter name.
+
+    Parameters
+    ----------
+    parameter : str
+        Scientific parameter name.
+
+    Returns
+    -------
+    tuple
+        Unit, physical domain and sampling rule, with absent entries set to None.
+    """
+    name = str(parameter).strip().lower()
+    if name.startswith("load_multiplier_"):
+        return "dimensionless", NONNEGATIVE_DOMAIN, "nonnegative"
+    return _PARAMETER_SPECS.get(name, (None, None, None))
 
 
 def parameter_unit_kind(parameter: Any) -> Optional[str]:
@@ -111,10 +104,7 @@ def parameter_unit_kind(parameter: Any) -> Optional[str]:
         Canonical unit kind used for conversion, or ``None`` when the parameter
         has no registered unit kind.
     """
-    name = str(parameter).strip().lower()
-    if name.startswith("load_multiplier_"):
-        return "dimensionless"
-    return _PARAMETER_KINDS.get(name)
+    return _parameter_spec(parameter)[0]
 
 
 def physical_parameter_domain(parameter: Any) -> Optional[ParameterBounds]:
@@ -131,10 +121,7 @@ def physical_parameter_domain(parameter: Any) -> Optional[ParameterBounds]:
         Registered interval and inclusivity flags, or ``None`` when the
         parameter has no registered physical bounds.
     """
-    name = str(parameter).strip().lower()
-    if name.startswith("load_multiplier_"):
-        return NONNEGATIVE_DOMAIN
-    return _PARAMETER_PHYSICAL_DOMAINS.get(name)
+    return _parameter_spec(parameter)[1]
 
 
 def sampling_kind_for_parameter(parameter: Any) -> Optional[str]:
@@ -151,19 +138,7 @@ def sampling_kind_for_parameter(parameter: Any) -> Optional[str]:
         Sampler domain name such as ``fraction`` or ``nonnegative``, or
         ``None`` when no supported sampling domain applies.
     """
-    name = str(parameter).strip().lower()
-    if name == "cn":
-        return "cn"
-    if name == "ia_ratio":
-        return "ia_ratio"
-    if name in {"infiltration_fraction", "rain_correction_fraction", "runoff_day_fraction", "sdr", "fraction_subsurface_shallow"}:
-        return "fraction"
-    if name in {"sediment_n_pct", "sediment_p_pct"}:
-        return "percent"
-    domain = physical_parameter_domain(name)
-    if domain == NONNEGATIVE_DOMAIN:
-        return "nonnegative"
-    return None
+    return _parameter_spec(parameter)[2]
 
 
 def validate_parameter_value(parameter: Any, value: Any, *, label: Optional[str] = None) -> float:

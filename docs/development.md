@@ -162,7 +162,7 @@ includes a worked YAML example and explains which distributions are supported.
 
 [Evaluation configuration](../src/basin_bmp_sim/config/evaluation.py) turns the
 validated settings into an `EvaluationPlan` used by execution. The shared
-[`iter_evaluation_replicates`](../src/basin_bmp_sim/execution/experiments.py)
+[`iter_evaluation_replicates`](../src/basin_bmp_sim/execution/evaluation.py)
 constructs the seeds and identifiers for each replicate. The
 [evaluation functions](../src/basin_bmp_sim/execution/evaluation.py) prepare the
 evaluator and check each returned result. This is the specific connection

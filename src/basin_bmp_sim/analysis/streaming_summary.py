@@ -15,7 +15,7 @@ import numpy as np
 from basin_bmp_sim.common.money import inventory_cost_usd, usd_cents
 from basin_bmp_sim.common.validation import finite
 from basin_bmp_sim.analysis.crossed_factor import factor_design, factor_report, update_factor
-from basin_bmp_sim.analysis.decision_support import decision_report, update_decisions
+from basin_bmp_sim.analysis.decision_support import _count, decision_report, update_decisions
 from basin_bmp_sim.analysis.evaluation_summaries import distribution
 
 
@@ -61,21 +61,6 @@ def _stats(moment):
     n, mean, m2, lo, hi = moment
     return {'n': n, 'mean': mean, 'sample_sd': math.sqrt(max(0., m2)/(n-1)) if n > 1 else None,
             'minimum': lo, 'maximum': hi}
-
-
-def _count(mapping, key, amount=1):
-    """Increment a named counter in place.
-
-    Parameters
-    ----------
-    mapping : dict
-        Mutable mapping in which a counter is incremented.
-    key : str
-        Stable mapping key used to retrieve or update the stored value.
-    amount : int
-        Increment added to the selected counter.
-    """
-    mapping[key] = mapping.get(key, 0) + amount
 
 
 def _key(*items):

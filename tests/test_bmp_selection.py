@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from basin_bmp_sim.bmp_generation.eligibility import BMPEligibilityPool
+from basin_bmp_sim.bmp_generation.selection import BMPEligibilityPool
 from basin_bmp_sim.bmp_generation.selection import PhysicalPlacementSelector, sample_parcel_index
 
 

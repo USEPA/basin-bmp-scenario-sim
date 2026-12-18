@@ -10,7 +10,7 @@ import pandas as pd
 
 from basin_bmp_sim.science.annual.context import AnnualScientificContext
 from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
-from basin_bmp_sim.domain.annual_input_keys import (
+from basin_bmp_sim.science.annual.inputs import (
     DATA_PARCELS,
     DATA_POLLUTANTS,
     DATA_CPS,

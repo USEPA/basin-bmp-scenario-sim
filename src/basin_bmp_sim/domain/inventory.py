@@ -106,6 +106,24 @@ def validate_inventory(inventory: dict) -> None:
         raise ValueError("Inventory must contain finite JSON data") from exc
 
 
+def _agrees(a, b):
+    """Compare physical dimensions using relative and absolute tolerances.
+
+    Parameters
+    ----------
+    a : float
+        Numeric quantity compared using the shared physical-design tolerance.
+    b : float
+        Numeric quantity compared using the shared physical-design tolerance.
+
+    Returns
+    -------
+    bool
+        Whether both physical quantities agree within the design tolerance.
+    """
+    return math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-9)
+
+
 def validate_builtin_design(host_pid, design):
     """Shared local invariants for generated and imported built-in designs.
 
@@ -123,7 +141,7 @@ def validate_builtin_design(host_pid, design):
         meta = fields(design["metadata"], set(), {"area_ha", "length_m"}, "feature dimensions")
         if not meta or any(finite(value, key, nonnegative=True) <= 0 for key, value in meta.items()):
             raise ValueError("Feature requires positive area_ha and/or length_m")
-        if design["treated"] or not math.isclose(design["cost_quantity_ha"], meta.get("area_ha", 0.), rel_tol=1e-8, abs_tol=1e-9):
+        if design["treated"] or not _agrees(design["cost_quantity_ha"], meta.get("area_ha", 0.)):
             raise ValueError("Feature design must not imply parcel treatment; area cost quantity must match feature area")
         return
     if family not in {"infield", "grassed", "wetland"}:
@@ -131,22 +149,6 @@ def validate_builtin_design(host_pid, design):
     treated, meta, quantity = design["treated"], design["metadata"], design["cost_quantity_ha"]
     if not treated or treated[0]["pid"] != host_pid or treated[0]["fraction"] <= 0:
         raise ValueError("Built-in design must treat its host first with positive fraction")
-    def agrees(a, b):
-        """Compare physical dimensions using relative and absolute tolerances.
-
-        Parameters
-        ----------
-        a : float
-            Numeric quantity compared using the shared physical-design tolerance.
-        b : float
-            Numeric quantity compared using the shared physical-design tolerance.
-
-        Returns
-        -------
-        bool
-            Whether both physical quantities agree within the design tolerance.
-        """
-        return math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-9)
     if family == "infield":
         fields(meta, set(), set(), "infield metadata")
         if len(treated) != 1 or treated[0]["fraction"] != 1 or quantity <= 0:
@@ -158,7 +160,7 @@ def validate_builtin_design(host_pid, design):
         area = finite(meta[OUTPUT_BUFFER_AREA], "buffer area", nonnegative=True)
         fraction = finite(meta[OUTPUT_PORTION_TREATED], "portion treated", nonnegative=True)
         if (length <= 0 or area <= 0 or quantity <= 0 or len(treated) != 1
-                or not agrees(fraction, treated[0]["fraction"])
+                or not _agrees(fraction, treated[0]["fraction"])
                 or not math.isclose(quantity, area, rel_tol=1e-10)):
             raise ValueError("Grassed design requires positive length and area and consistent treatment fraction and cost quantity")
         # Version 1 designs can omit width and contributing area. Validate
@@ -175,7 +177,7 @@ def validate_builtin_design(host_pid, design):
         area = finite(meta[OUTPUT_WETLAND_AREA], "wetland area", nonnegative=True)
         finite(meta[OUTPUT_CATCHMENT_RATIO], "catchment ratio", nonnegative=True)
         ids = [t["pid"] for t in treated]
-        if (area <= 0 or quantity <= 0 or not agrees(area, quantity)
+        if (area <= 0 or quantity <= 0 or not _agrees(area, quantity)
                 or meta[OUTPUT_IMPACTED_PIDS] != (",".join(ids) if len(ids) > 1 else "")):
             raise ValueError("Wetland design area, cost quantity or impacted parcels are inconsistent")
 
@@ -245,24 +247,8 @@ def validate_design_dimensions(family, meta, quantity, host, treated, ids, areas
         Immediate upstream parcel indices for each parcel in model order.
     """
     area = float(areas[host])
-    def agrees(a, b):
-        """Compare physical dimensions using relative and absolute tolerances.
-
-        Parameters
-        ----------
-        a : float
-            Numeric quantity compared using the shared physical-design tolerance.
-        b : float
-            Numeric quantity compared using the shared physical-design tolerance.
-
-        Returns
-        -------
-        bool
-            Whether both physical quantities agree within the design tolerance.
-        """
-        return math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-9)
     if family == "infield":
-        if not agrees(quantity, area):
+        if not _agrees(quantity, area):
             raise ValueError("Infield inventory must treat the entire host area")
     elif family == "grassed":
         validate_grassed_footprint(
@@ -279,6 +265,6 @@ def validate_design_dimensions(family, meta, quantity, host, treated, ids, areas
         total_area = sum(float(areas[i]) * f for i, f in treated)
         catchment = set(iter_full_upstream_by_distance(host, upstream, ids)) if len(treated) > 1 else set()
         if (wet_area > area * treated[0][1] + 1e-9
-                or not agrees(total_area, wet_area * (1 + ratio))
+                or not _agrees(total_area, wet_area * (1 + ratio))
                 or any(i not in catchment for i, _ in treated[1:])):
             raise ValueError("Wetland inventory geometry or upstream treatment is inconsistent with the landscape")

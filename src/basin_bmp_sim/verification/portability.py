@@ -23,11 +23,12 @@ from basin_bmp_sim.outputs.streaming import (
     load_streaming_summary, iter_retained_evaluations, iter_retained_inventories,
 )
 from basin_bmp_sim.outputs.studies import load_completed_study
-from basin_bmp_sim.verification.evidence_io import write_report
 from basin_bmp_sim.verification.release_evidence import (
-    canonical_bytes, content_digest, runtime_identity, sha256_file, source_identity,
+    canonical_bytes, content_digest, prepared_identity, runtime_identity, sha256_file, source_identity,
 )
-from basin_bmp_sim.verification.report_contract import PORTABILITY_REPORT_SCHEMA_VERSION, PORTABILITY_SCOPE
+from basin_bmp_sim.verification.report_contract import (
+    PORTABILITY_REPORT_SCHEMA_VERSION, PORTABILITY_SCOPE, write_report,
+)
 from basin_bmp_sim.verification.study_inputs import prepare_verification_study
 
 
@@ -224,7 +225,7 @@ def verify_portability(study_path, *, workers=2) -> dict:
     if system not in {'Windows', 'Linux'}:
         raise ValueError('Release portability evidence is collected on Windows or Linux')
     prepared = prepare_verification_study(study_path, require_parallel_batches=True)
-    before = source_identity(prepared.source)
+    before = prepared_identity(prepared)
     replicated = 'independent_replications' in prepared.plan
     if not replicated:
         # Check the plotting dependency before running a study with figures.

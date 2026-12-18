@@ -15,7 +15,7 @@ from basin_bmp_sim.common.money import rounded_usd
 from basin_bmp_sim.domain.practices import design_family
 from basin_bmp_sim.common.io import read_config
 from basin_bmp_sim.common.validation import fields, integer, list_value
-from basin_bmp_sim.config.annual.inputs import load_and_validate_all
+from basin_bmp_sim.config.annual.inputs import _load_validated_inputs
 from basin_bmp_sim.config.annual.settings import (
     normalize_config, resolve_config_paths, validate_config,
 )
@@ -305,7 +305,7 @@ def create_evaluator(parameters, input_files):
                                 cfg.get('animal_operations'))
     logger = logging.getLogger('basin_bmp.inventory.annual')
     prepared = PreparedAnnualInputs.from_loaded(
-        cfg, load_and_validate_all(cfg, logger), logger,
+        cfg, _load_validated_inputs(cfg, logger), logger,
     )
 
     def evaluate(inventory, rng):

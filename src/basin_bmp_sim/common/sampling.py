@@ -271,7 +271,7 @@ def _sample_from_stats(
         high = cols.get("max", domain.high if domain is not None else None)
         sd = cols["sd"] if "sd" in cols else (high - low) / 4.0
         sample = float(self._trunc_normal(cols["mean"], sd, low=low, high=high, size=1)[0])
-    elif bounded and "sd" not in cols:
+    elif bounded:
         sample = float(self.rng.uniform(cols["min"], cols["max"]))
     else:
         raise ValueError("Insufficient distribution statistics to sample")

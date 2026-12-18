@@ -91,7 +91,7 @@ def validate_registered_formulation(formulation: Formulation) -> None:
     _resolve_registered_methods(formulation)
 
 
-def validate_formulation_selection(cfg: Mapping[str, Any]) -> Formulation:
+def validate_formulation_selection(cfg: Mapping[str, Any], *, default_mode: str = "statistical") -> Formulation:
     """Check configuration and verify every selected implementation before a run.
 
     Parameters
@@ -99,6 +99,8 @@ def validate_formulation_selection(cfg: Mapping[str, Any]) -> Formulation:
     cfg : mapping
         Annual scientific configuration whose formulation and registered
         process/response implementations must agree.
+    default_mode : str, optional
+        Prepared load-generation mode if the configuration omits it.
 
     Returns
     -------
@@ -106,7 +108,7 @@ def validate_formulation_selection(cfg: Mapping[str, Any]) -> Formulation:
         Selected formulation after all declared process and BMP response
         methods have been resolved successfully.
     """
-    form = select_formulation(cfg)
+    form = select_formulation(cfg, default_mode=default_mode)
     validate_registered_formulation(form)
     return form
 
@@ -140,11 +142,7 @@ def build_method_plan(cfg: Mapping[str, Any], mode: str) -> ScientificMethodPlan
     """
     if mode not in ("plet_rusle", "statistical"):
         raise ValueError(f"Unsupported load-generation mode: {mode!r}")
-    selection_cfg = dict(cfg)
-    loading = dict(selection_cfg.get("load_generation") or {})
-    loading.setdefault("mode", mode)
-    selection_cfg["load_generation"] = loading
-    form = select_formulation(selection_cfg)
+    form = select_formulation(cfg, default_mode=mode)
     kernels, responses = _resolve_registered_methods(form)
     if form.baseline_mode != mode:
         raise ValueError(

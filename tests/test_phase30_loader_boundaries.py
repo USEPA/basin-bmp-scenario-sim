@@ -15,7 +15,7 @@ def test_loader_is_orchestrator_not_a_legacy_export_surface() -> None:
     loading = import_module("basin_bmp_sim.config.annual.inputs")
     tree = ast.parse(Path(loading.__file__).read_text(encoding="utf-8"))
     functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
-    assert functions == {"_load_pollutants", "_load_cps", "load_and_validate_all"}
+    assert functions == {"_load_pollutants", "_load_cps", "_load_validated_inputs", "load_and_validate_all"}
     assert callable(loading.load_and_validate_all)
     for obsolete in (
         "load_bmp_selection_probabilities",

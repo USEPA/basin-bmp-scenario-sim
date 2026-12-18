@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 
 from basin_bmp_sim.common.units import INCH_OVER_HA_TO_LITERS
+from basin_bmp_sim.science.formulations.plet_rusle.diagnostics import calculate_load_diagnostics
 from basin_bmp_sim.science.formulations.plet_rusle.pathway_loads import calculate_plet_pathway_load_rates
 from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
 from basin_bmp_sim.science.hydrology.plet_runoff import plet_annual_surface_runoff_in
@@ -45,6 +48,40 @@ def _parameters() -> dict[str, float]:
         "load_multiplier_tp": 1.0,
         "load_multiplier_tss": 1.0,
     }
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_loads_and_diagnostics_preserve_kernel_order_and_tss_source(complete):
+    """Distinguish zero sediment from missing RUSLE data with injected methods.
+
+    Parameters
+    ----------
+    complete : bool
+        Whether the parcel provides all required RUSLE factors.
+    """
+    params = _parameters()
+    if not complete:
+        del params["ls"]
+    methods = Mock()
+    methods.runoff.return_value = (1., 2., 3., 4.)
+    methods.infiltration.return_value = 5.
+    methods.sediment.return_value = 0.
+    loads = calculate_plet_pathway_load_rates(
+        params, {"TSS": 10.}, {}, ["TSS"], process_methods=methods,
+    )
+    assert [call[0] for call in methods.mock_calls] == (
+        ["runoff", "infiltration", "sediment"] if complete else ["runoff", "infiltration"]
+    )
+    expected = 0. if complete else 10. * 4. * INCH_OVER_HA_TO_LITERS / 1_000_000.
+    assert loads[0, 0] == pytest.approx(expected)
+    methods.reset_mock()
+    diagnostics = calculate_load_diagnostics(params, process_methods=methods)
+    assert [call[0] for call in methods.mock_calls] == (
+        ["runoff", "sediment", "infiltration"] if complete else ["runoff", "infiltration"]
+    )
+    assert diagnostics["sediment_load_rate_kg_ha_yr"] == 0.
+    assert diagnostics["annual_runoff_in"] == 4.
+    assert diagnostics["annual_infiltration_in"] == 5.
 
 
 def test_pathway_loads_match_independent_mass_calculation() -> None:

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from basin_bmp_sim.common.distributions import sample_group_key, stats_from_row
-from basin_bmp_sim.common.sampling_groups import SharedDraws
+from basin_bmp_sim.common.distributions import SharedDraws, sample_group_key, stats_from_row
 from basin_bmp_sim.common.table_normalization import is_nonblank
 from basin_bmp_sim.science.annual.parameters import parameter_unit_kind
 from basin_bmp_sim.science.formulations.plet_rusle.parameters import (

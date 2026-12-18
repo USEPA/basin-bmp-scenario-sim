@@ -244,8 +244,7 @@ def prepare_study(source, root):
     ev = decode_yaml(ev_raw)
     evaluation_plan = parse_evaluation(ev)
     metrics, targets = evaluation_plan.metrics, evaluation_plan.targets
-    if evaluation_plan.diagnostics and options.get('retention', 'compact') != 'detailed' and not options.get('detail_ids'):
-        raise ValueError('Scientific diagnostics require detailed retention or selected detail_ids')
+    evaluation_plan.validate_retention(options.get('retention', 'compact'), options.get('detail_ids', ()))
     if 'retain_metrics' in options:
         if options.get('retention', 'compact') != 'compact' or not set(list_value(options['retain_metrics'], 'retain_metrics')) <= {m.name for m in metrics}:
             raise ValueError('retain_metrics must select declared metrics in compact mode')

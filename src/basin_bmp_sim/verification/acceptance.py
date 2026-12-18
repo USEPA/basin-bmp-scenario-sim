@@ -14,9 +14,12 @@ from basin_bmp_sim.common.random_streams import experiment_evaluation_seed
 from basin_bmp_sim.execution.evaluation import evaluate_inventory, load_evaluator_factory, open_evaluator
 from basin_bmp_sim.config.experiments import draw_parameter_set
 from basin_bmp_sim.outputs.inventory_sources import SavedInventorySource
-from basin_bmp_sim.verification.evidence_io import write_report
-from basin_bmp_sim.verification.release_evidence import content_digest, runtime_identity, source_identity
-from basin_bmp_sim.verification.report_contract import ACCEPTANCE_REPORT_SCHEMA_VERSION, ACCEPTANCE_SCOPE
+from basin_bmp_sim.verification.release_evidence import (
+    content_digest, prepared_identity, runtime_identity, source_identity,
+)
+from basin_bmp_sim.verification.report_contract import (
+    ACCEPTANCE_REPORT_SCHEMA_VERSION, ACCEPTANCE_SCOPE, write_report,
+)
 from basin_bmp_sim.verification.study_inputs import prepare_verification_study
 
 
@@ -120,7 +123,7 @@ def accept_study(study_path) -> dict:
         isolation and lifetime checks bound to the study/source identity.
     """
     prepared = prepare_verification_study(study_path)
-    before = source_identity(prepared.source)
+    before = prepared_identity(prepared)
     config, experiment = prepared.config, prepared.experiment
     seed = config['evaluation_base_seed']
     factory = load_evaluator_factory(config['factory'])

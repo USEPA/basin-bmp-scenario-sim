@@ -17,7 +17,7 @@ from basin_bmp_sim.config.keys import (
     LOAD_MODE_PLET_RUSLE,
     LOAD_MODE_STATISTICAL,
 )
-from basin_bmp_sim.domain.annual_input_keys import (
+from basin_bmp_sim.science.annual.inputs import (
     DATA_BMP_EFFICIENCY,
     DATA_CPS,
     DATA_LOAD_GENERATION,

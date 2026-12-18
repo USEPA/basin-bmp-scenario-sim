@@ -34,6 +34,10 @@ The optional `simulation.formulation` defaults to `statistical_annual_v1` or
 `plet_rusle_annual_v1` according to load-generation mode. Explicit selections
 must agree with that mode. `simulation.bmp_methods` can select the approved
 `plet_pathway_efficiency` method for `wetland`, `grassed` and `infield` families.
+Omit optional settings to use their defaults. When supplied, `simulation`,
+`simulation.bmp_methods` and `load_generation` must be mappings. Empty mappings
+are allowed. A supplied `simulation.formulation` must be a registered name.
+Explicit nulls, blank names, lists and Boolean values fail these checks.
 Unknown formulations or incompatible methods fail validation. New scientific
 models use the [callable evaluator interface](../model_integration.md).
 
@@ -190,6 +194,10 @@ bounded normal as `min, mean, sd, max`.
 | Bounded normal with inferred SD | `min, mean, max` | Uses `sd = (max - min) / 4` |
 | Uniform | `min, max` | Uniform between endpoints |
 | Percentile | `min`, one or more `pXX`, `max` | Piecewise-linear inverse CDF |
+
+Every supplied `sd` (alias `std`) requires a `mean`, even when the spread is
+zero or both endpoints are present. Leave the mean and spread empty for
+uniform sampling between two endpoints.
 
 Validation rejects a fixed `value` mixed with statistics, unpaired `min`/`max`,
 percentiles combined with `mean`/`sd`, missing percentile endpoints, nonfinite

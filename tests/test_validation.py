@@ -6,7 +6,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from basin_bmp_sim.domain.annual_input_keys import DATA_PARCELS
+from basin_bmp_sim.science.annual.inputs import DATA_PARCELS
 from basin_bmp_sim.config.annual.spatial import _build_parcel_down_map
 from basin_bmp_sim.science.annual.inputs import PreparedAnnualInputs
 

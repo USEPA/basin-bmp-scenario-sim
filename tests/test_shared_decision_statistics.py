@@ -1,11 +1,13 @@
 """Independent finite-grid checks for online and retained decision analysis."""
 from copy import deepcopy
+from dataclasses import asdict
+from unittest.mock import patch
 import json
 import math
 
 import pytest
 
-from basin_bmp_sim.analysis import streaming_summary
+from basin_bmp_sim.analysis import experiment_analysis, strategy_comparison, streaming_summary
 from basin_bmp_sim.analysis.decision_support import decision_summary
 from basin_bmp_sim.config.experiments import ExperimentSpec
 from basin_bmp_sim.contracts.evaluation import MetricSpec
@@ -354,3 +356,27 @@ def test_json_checkpoint_split_preserves_final_decisions(direction):
     resumed = json.loads(json.dumps(split, allow_nan=False))
     _update(resumed, groups[2:], targets, 100., effectiveness)
     assert _report(resumed, targets, 100., effectiveness) == _report(fresh, targets, 100., effectiveness)
+
+
+def test_retained_experiment_does_not_repeat_target_summaries():
+    """Compute crossed metrics without repeating pooled and grouped target work."""
+    targets, effectiveness = _selectors()
+    rows = [dict(row, inventory_sha256=f"{inventory['realization_id']:064x}")
+            for inventory, group in _grid() for row in group]
+    ids = _EXPERIMENT.inventory_ids
+    direct = experiment_analysis.summarize_experiment(
+        rows, _METRICS, ids, _EXPERIMENT.parameter_sets, _EXPERIMENT.replicates, targets,
+    )
+    with patch.object(experiment_analysis, 'summarize_targets',
+                      side_effect=AssertionError("Retained decisions already cover targets")):
+        report = strategy_comparison._retained_scientific_fields(
+            rows, _METRICS, ids, asdict(_EXPERIMENT), targets, 100., effectiveness, [],
+        )
+    assert report['uncertainty_metrics'] == direct['metrics']
+    expected = direct['targets']['minimum']
+    _assert_bounds(report['decisions']['targets']['minimum'], expected['n'], expected['attained'])
+    for group, unknown in [('1', 2), ('2', 1)]:
+        expected = direct['targets_by_parameter_set'][group]['maximum']
+        decisions = report['decisions_by_parameter_set'][group]
+        _assert_bounds(decisions['targets']['maximum'], expected['n'], expected['attained'])
+        _assert_bounds(decisions['joint_budget_targets']['maximum'], 8, 3, unknown)

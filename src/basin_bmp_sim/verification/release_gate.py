@@ -13,13 +13,13 @@ import json
 from pathlib import Path
 import re
 
-from basin_bmp_sim.verification.evidence_io import write_report
+from basin_bmp_sim.common.json_io import decode_json
 from basin_bmp_sim.verification.release_evidence import (
     content_digest, evaluation_contract_sha256, evaluator_source_sha256, framework_source_sha256,
 )
 from basin_bmp_sim.verification.report_contract import (
-    ACCEPTANCE_CHECKS, PORTABILITY_CHECKS, GATE_SCHEMA_VERSION, IDENTITY_FIELDS,
-    validate_report_contract,
+    ACCEPTANCE_CHECKS, GATE_SCHEMA_VERSION, IDENTITY_FIELDS, PORTABILITY_CHECKS,
+    validate_report_contract, write_report,
 )
 
 
@@ -75,9 +75,9 @@ def _read_report(path):
         raise ValueError('Release evidence must be a file')
     raw = path.read_bytes()
     try:
-        report = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f'Malformed release evidence JSON: {path}') from exc
+        report = decode_json(raw)
+    except ValueError as exc:
+        raise ValueError(f'Malformed release evidence JSON: {path} ({exc})') from exc
     if not isinstance(report, dict):
         raise ValueError('Release evidence must contain a JSON object')
     return report, {'file': str(path), 'sha256': sha256(raw).hexdigest()}

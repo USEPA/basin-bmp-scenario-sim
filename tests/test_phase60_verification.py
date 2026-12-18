@@ -2,22 +2,23 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 import platform
 import shutil
+from unittest.mock import patch
 
 import pytest
 import yaml
 
-from basin_bmp_sim.verification import acceptance, local_verification, portability, release_gate
-from basin_bmp_sim.verification.evidence_io import write_report
+from basin_bmp_sim.verification import acceptance, local_verification, portability, release_gate, study_inputs
 from basin_bmp_sim.verification.release_evidence import (
     content_digest, evaluation_contract_sha256, evaluator_source_sha256, framework_source_sha256,
     runtime_identity, source_identity,
 )
 from basin_bmp_sim.verification.report_contract import (
-    ACCEPTANCE_SCOPE, ACCEPTANCE_CHECKS, PORTABILITY_SCOPE, PORTABILITY_CHECKS,
+    ACCEPTANCE_CHECKS, ACCEPTANCE_SCOPE, PORTABILITY_CHECKS, PORTABILITY_SCOPE, write_report,
 )
 
 
@@ -352,6 +353,48 @@ def test_single_inventory_batches_cannot_claim_multiple_worker_execution(tmp_pat
         portability.verify_portability(study)
 
 
+def test_local_verification_prepares_once_and_rechecks_each_stage(tmp_path):
+    """Count one initial plan and one live recheck for each of three stages.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Temporary study and evidence directories.
+    """
+    study = _study(tmp_path / 'inputs')
+    with patch.object(study_inputs, 'prepare_study', wraps=study_inputs.prepare_study) as prepare:
+        result = local_verification.run_local_verification(study, tmp_path / 'evidence')
+    assert prepare.call_count == 6
+    assert result['release_gate_status'] == 'pending_evidence'
+    expected = source_identity(study)
+    for key in ('acceptance_report', 'portability_report'):
+        report = json.loads(Path(result[key]).read_bytes())
+        assert {name: report[name] for name in expected} == expected
+
+
+@pytest.mark.parametrize('name', ['study.yaml', 'strategy.yaml', 'evaluation.yaml'])
+def test_changed_configuration_cannot_be_bound_to_prepared_inputs(tmp_path, monkeypatch, name):
+    """Reject stale prepared records before constructing an evaluator.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Directory for the study inputs.
+    monkeypatch : pytest.MonkeyPatch
+        Fixture returning a plan captured before a file edit.
+    name : str
+        Name of the configuration edited after preparation.
+    """
+    study = _study(tmp_path / 'inputs')
+    prepared = study_inputs.prepare_verification_study(study)
+    path = study.parent / name
+    path.write_bytes(path.read_bytes() + b'# changed after preparation\n')
+    monkeypatch.setattr(acceptance, 'prepare_verification_study', lambda _: prepared)
+    monkeypatch.setattr(acceptance, 'load_evaluator_factory', lambda _: pytest.fail('stale plan'))
+    with pytest.raises(ValueError, match='Artifact hash mismatch'):
+        acceptance.accept_study(study)
+
+
 def test_acceptance_rejects_inputs_changed_during_probe(tmp_path, monkeypatch):
     """Verify acceptance rejects inputs changed during probe.
 
@@ -363,10 +406,32 @@ def test_acceptance_rejects_inputs_changed_during_probe(tmp_path, monkeypatch):
         Fixture for temporarily replacing attributes, paths or environment values.
     """
     study = _study(tmp_path / 'inputs')
-    identity = source_identity(study)
-    changed = dict(identity, scientific_inputs_sha256='0'*64)
-    sequence = iter([identity, changed])
-    monkeypatch.setattr(acceptance, 'source_identity', lambda _: next(sequence))
+    asset = study.parent / 'inputs.csv'
+    asset.write_bytes(b'id,value\nA,1\n')
+    evaluation = study.parent / 'evaluation.yaml'
+    settings = yaml.safe_load(evaluation.read_bytes())
+    settings['input_files'] = {'reference': asset.name}
+    evaluation.write_text(yaml.safe_dump(settings), encoding='utf-8')
+    load = acceptance.load_evaluator_factory
+
+    def mutate_input(factory):
+        """Edit a declared asset after the initial identity is known.
+
+        Parameters
+        ----------
+        factory : str
+            Configured evaluator factory name.
+
+        Returns
+        -------
+        callable
+            Adapter for the example evaluator, which accepts inline parameters only.
+        """
+        asset.write_bytes(b'id,value\nA,2\n')
+        create = load(factory)
+        return lambda parameters, assets: create(parameters, {})
+
+    monkeypatch.setattr(acceptance, 'load_evaluator_factory', mutate_input)
     with pytest.raises(ValueError, match='changed during acceptance'):
         acceptance.accept_study(study)
 
@@ -536,6 +601,45 @@ def test_failed_gate_does_not_replace_prior_report(tmp_path):
     with pytest.raises(ValueError, match='Malformed release evidence'):
         release_gate.main(['--linux', str(broken), '--report', str(target)])
     assert target.read_bytes() == b'previous review'
+
+
+@pytest.mark.parametrize('fragment', [
+    b'"duplicate": false, "duplicate": true',
+    b'"nested": {"k": 1, "k": 2}',
+    b'"value": NaN', b'"value": Infinity', b'"value": -Infinity', b'"value": 1e999',
+])
+def test_gate_rejects_invalid_json_even_in_supplemental_fields(tmp_path, fragment):
+    """Reject ambiguous or nonfinite values before trusting any report fields.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated directory for the modified acceptance report.
+    fragment : bytes
+        Extra JSON object members that a permissive reader would accept.
+    """
+    path = tmp_path / 'acceptance.json'
+    path.write_bytes(b'{' + fragment + b',' + json.dumps(_acceptance()).encode()[1:])
+    with pytest.raises(ValueError, match='Malformed release evidence JSON'):
+        release_gate.evaluate_release_gate(acceptance=path)
+
+
+def test_gate_hashes_exact_input_bytes_and_still_requires_an_object(tmp_path):
+    """Keep whitespace and CRLF in evidence digests and reject array roots.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Directory for the acceptance report.
+    """
+    path = tmp_path / 'acceptance.json'
+    raw = json.dumps(_acceptance(), indent=2).replace('\n', '\r\n').encode() + b'\r\n'
+    path.write_bytes(raw)
+    review = release_gate.evaluate_release_gate(acceptance=path)
+    assert review['evidence']['evaluator_acceptance']['sha256'] == sha256(raw).hexdigest()
+    path.write_bytes(b'[' + raw + b']')
+    with pytest.raises(ValueError, match='must contain a JSON object'):
+        release_gate.evaluate_release_gate(acceptance=path)
 
 
 def test_strict_gate_publishes_pending_status_and_exits_nonzero(tmp_path):

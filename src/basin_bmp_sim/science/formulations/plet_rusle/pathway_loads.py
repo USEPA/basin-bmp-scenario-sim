@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
@@ -18,6 +18,48 @@ from basin_bmp_sim.science.annual.parameters import validate_parameter_value
 from basin_bmp_sim.science.hydrology.plet_infiltration import plet_annual_infiltration_in
 from basin_bmp_sim.science.hydrology.plet_runoff import parcel_surface_runoff_in
 from basin_bmp_sim.science.sediment.rusle_delivery import rusle_sediment_load_rate_kg_ha_yr
+
+
+def _runoff_and_kernels(parameters, process_methods):
+    """Resolve one parcel's runoff depths and the remaining process kernels.
+
+    Parameters
+    ----------
+    parameters : mapping
+        Resolved parcel parameters, including any urban runoff depths.
+    process_methods : PletProcessMethods or None
+        Selected methods, or None for the standard equations.
+
+    Returns
+    -------
+    tuple
+        Runoff depths, infiltration function and sediment function. Loads
+        and diagnostics call the latter two in different orders.
+    """
+    infiltration = process_methods.infiltration if process_methods is not None else plet_annual_infiltration_in
+    sediment = process_methods.sediment if process_methods is not None else rusle_sediment_load_rate_kg_ha_yr
+    depths = parcel_surface_runoff_in(parameters, process_methods=process_methods)
+    return depths, infiltration, sediment
+
+
+def _rusle_load(parameters: Mapping[str, Any], sediment: Callable) -> tuple[bool, float]:
+    """Distinguish missing RUSLE inputs from a calculated zero sediment load.
+
+    Parameters
+    ----------
+    parameters : mapping
+        Resolved parcel parameters.
+    sediment : callable
+        Selected sediment kernel.
+
+    Returns
+    -------
+    tuple of bool and float
+        Whether RUSLE supplied TSS and the sediment load rate in kg/ha/yr.
+    """
+    if all(name in parameters for name in _REQUIRED_RUSLE):
+        return True, sediment(parameters)
+    return False, 0.0
 
 
 def calculate_plet_pathway_load_rates(
@@ -68,15 +110,11 @@ def calculate_plet_pathway_load_rates(
     if missing:
         raise ValueError(f"PLET inputs are missing required parameters: {missing}")
 
-    # Use the selected approved process functions for a configured formulation.
-    # Direct equation calls use the standard PLET/RUSLE kernels.
-    infiltration = process_methods.infiltration if process_methods is not None else plet_annual_infiltration_in
-    sediment = process_methods.sediment if process_methods is not None else rusle_sediment_load_rate_kg_ha_yr
-    _, _, _, annual_runoff_in = parcel_surface_runoff_in(parameters, process_methods=process_methods)
+    depths, infiltration, sediment = _runoff_and_kernels(parameters, process_methods)
+    _, _, _, annual_runoff_in = depths
     runoff_l_ha = annual_runoff_in * INCH_OVER_HA_TO_LITERS
     infiltration_l_ha = infiltration(parameters) * INCH_OVER_HA_TO_LITERS
-    has_rusle = all(name in parameters for name in _REQUIRED_RUSLE)
-    sediment_load_rate_kg_ha_yr = sediment(parameters) if has_rusle else 0.0
+    has_rusle, sediment_load_rate_kg_ha_yr = _rusle_load(parameters, sediment)
     enrichment_ratio = validate_parameter_value(
         "enrichment_ratio", parameters["enrichment_ratio"]
     )

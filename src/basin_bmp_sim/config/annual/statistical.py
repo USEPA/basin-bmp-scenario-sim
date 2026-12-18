@@ -21,6 +21,7 @@ from basin_bmp_sim.config.annual.tables import (
     _normalize_integer_identifier_value,
     _normalize_identifier_columns,
     _validate_explicit_references,
+    _validate_statistical_coverage,
     _read_model_input_table,
     _normalize_pathway_label,
     _normalize_pathway_column,
@@ -82,12 +83,11 @@ def _expand_pollutant_load_rate_defaults(
             pass
         return text
 
-    out = df.copy()
-    valid_pids = {pid_key(pid) for pid in parcel_ids}
-    normalized_pid = pd.Series([pid_key(value) for value in out[COL_PID]], index=out.index, dtype=object)
-    out = out[
-        (out[COL_PID].isna() | normalized_pid.isin(valid_pids))
-        & out[COL_POLLUTANT].isin(list(pollutants))
+    parcel_keys = [pid_key(pid) for pid in parcel_ids]
+    normalized_pid = pd.Series([pid_key(value) for value in df[COL_PID]], index=df.index, dtype=object)
+    out = df[
+        (df[COL_PID].isna() | normalized_pid.isin(parcel_keys))
+        & df[COL_POLLUTANT].isin(list(pollutants))
     ].copy()
     if out.empty or not out[COL_PID].isna().any():
         out = out[out[COL_PID].notna()].copy()
@@ -102,33 +102,33 @@ def _expand_pollutant_load_rate_defaults(
         if explicit else [None]
     )
 
-    defaults: Dict[Tuple[str, Optional[str]], pd.Series] = {}
-    exact: Dict[Tuple[Any, str, Optional[str]], pd.Series] = {}
-    for _, row in out.iterrows():
-        path = str(row[COL_PATHWAY]) if explicit else None
-        pollutant = str(row[COL_POLLUTANT])
-        key = pid_key(row[COL_PID])
+    # Select entire source rows by position, including when indices repeat.
+    # Only PID changes, so validated statistics and their unit metadata stay intact.
+    defaults = {}
+    exact = {}
+    for position, row in enumerate(out[keys].itertuples(index=False, name=None)):
+        key = pid_key(row[0])
+        pollutant = str(row[1])
+        path = str(row[2]) if explicit else None
         if key is None:
-            defaults[(pollutant, path)] = row
+            defaults[(pollutant, path)] = position
         else:
-            exact[(key, pollutant, path)] = row
+            exact[(key, pollutant, path)] = position
 
-    expanded: List[Dict[str, Any]] = []
-    for raw_pid in parcel_ids:
-        pid = pid_key(raw_pid)
+    positions = []
+    expanded_pids = []
+    for pid in parcel_keys:
         for pollutant in map(str, pollutants):
             for path in pathways:
-                row = exact.get((pid, pollutant, path))
-                if row is None:
-                    row = defaults.get((pollutant, path))
-                if row is None:
-                    continue
-                copied = row.to_dict()
-                copied[COL_PID] = pid
-                expanded.append(copied)
-    if not expanded:
+                pos = exact.get((pid, pollutant, path), defaults.get((pollutant, path)))
+                if pos is not None:
+                    positions.append(pos)
+                    expanded_pids.append(pid)
+    if not positions:
         return out.iloc[0:0].copy()
-    return pd.DataFrame(expanded).reset_index(drop=True)
+    expanded = out.iloc[positions].reset_index(drop=True)
+    expanded[COL_PID] = expanded_pids
+    return expanded
 
 
 def _load_pollutant_load_rate(
@@ -178,7 +178,6 @@ def _load_pollutant_load_rate(
     df = _expand_pollutant_load_rate_defaults(df, parcel_ids, pollutants)
     if df.empty:
         raise ValueError(f"{GPKG_INPUT_POLLUTANT_LOAD_RATE} has no records for specified parcels+pollutants")
-    validate_stats_rows(df, CFG_POLLUTANT_LOAD_RATE)
     return df
 
 
@@ -328,30 +327,8 @@ def validate_statistical_load_rates(
     parcel_ids = parcels[COL_PID].tolist()
     explicit = COL_PATHWAY in df.columns
     pathways = list(dict.fromkeys(df[COL_PATHWAY].astype(str).tolist())) if explicit else []
-    keys = [COL_PID, COL_POLLUTANT] + ([COL_PATHWAY] if explicit else [])
-    validate_unique_rows(df, keys, CFG_POLLUTANT_LOAD_RATE)
-    missing = []
+    required = {COL_PID: parcel_ids, COL_POLLUTANT: pollutants}
     if explicit:
-        for pid in parcel_ids:
-            for pollutant in pollutants:
-                for pathway in pathways:
-                    mask = (
-                        (df[COL_PID] == pid)
-                        & (df[COL_POLLUTANT] == pollutant)
-                        & (df[COL_PATHWAY] == pathway)
-                    )
-                    if not mask.any():
-                        missing.append((pid, pollutant, pathway))
-    else:
-        for pid in parcel_ids:
-            for pollutant in pollutants:
-                mask = (df[COL_PID] == pid) & (df[COL_POLLUTANT] == pollutant)
-                if not mask.any():
-                    missing.append((pid, pollutant, None))
-    if missing:
-        preview = ", ".join(
-            f"pid={pid}, pollutant={pollutant}" + (f", pathway={pathway}" if pathway else "")
-            for pid, pollutant, pathway in missing[:20]
-        )
-        raise ValueError(f"pollutant_load_rate is missing required statistical-mode coverage: {preview}")
+        required[COL_PATHWAY] = pathways
+    _validate_statistical_coverage(df, required, CFG_POLLUTANT_LOAD_RATE)
     return pathways, not explicit

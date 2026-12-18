@@ -127,7 +127,7 @@ def test_native_execution_modules_are_removed():
 def test_practice_eligibility_uses_prepared_inputs_without_configuration_imports():
     """Verify practice eligibility uses prepared inputs without configuration imports."""
     package = Path(__file__).resolve().parents[1] / "src" / "basin_bmp_sim"
-    tree = ast.parse((package / "bmp_generation/eligibility.py").read_text(encoding="utf-8"))
+    tree = ast.parse((package / "bmp_generation/selection.py").read_text(encoding="utf-8"))
     assert not any(isinstance(node, ast.ImportFrom) and
                    (node.module or "").startswith("basin_bmp_sim.config")
                    for node in ast.walk(tree))

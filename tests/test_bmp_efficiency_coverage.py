@@ -9,7 +9,10 @@ import pytest
 
 from basin_bmp_sim.science.bmp_response.sampling import _sample_efficiency_map
 from basin_bmp_sim.config.keys import CFG_BMP_EFFICIENCY
-from basin_bmp_sim.config.annual.bmp_response import _load_bmp_efficiency
+from basin_bmp_sim.config.annual.bmp_response import (
+    _load_bmp_efficiency,
+    validate_statistical_efficiency_coverage,
+)
 
 
 class RecordingLogger:
@@ -63,7 +66,6 @@ def test_loader_preserves_explicit_pathways_without_inventing_rows(tmp_path):
     ]).to_csv(path, index=False)
     loaded = _load_bmp_efficiency({CFG_BMP_EFFICIENCY: str(path)}, [340], ["TN"], RecordingLogger())
     assert loaded.set_index("pathway")["value"].to_dict() == {"surface": .25, "custom": .10}
-    from basin_bmp_sim.config.annual.bmp_response import validate_statistical_efficiency_coverage
     validate_statistical_efficiency_coverage(loaded, [340], ["TN"], ["surface", "custom"])
     with pytest.raises(ValueError, match="missing required statistical-mode coverage"):
         validate_statistical_efficiency_coverage(loaded, [340, 590], ["TN"], ["surface", "custom"])
@@ -99,3 +101,23 @@ def test_efficiency_sampler_rejects_incomplete_internal_pathway_state() -> None:
 
     with pytest.raises(ValueError, match="missing pathways"):
         _sample_efficiency_map(model, 340, 0)
+
+
+def test_statistical_efficiency_coverage_indexes_integer_codes_without_mutation():
+    """Preserve textual input codes and detect gaps before validating statistics."""
+    frame = pd.DataFrame({
+        "cps": ["0340", "0340"], "pollutant": ["TN", "TN"],
+        "pathway": ["tile", "surface"], "value": [.1, .2],
+    })
+    out = validate_statistical_efficiency_coverage(frame, [340], ["TN"], ["surface", "tile"])
+    pd.testing.assert_frame_equal(out, frame)
+    frame["value"] = 2.
+    with pytest.raises(ValueError) as exc:
+        validate_statistical_efficiency_coverage(frame, [590, 340], ["TN"], ["surface", "tile"])
+    assert str(exc.value) == (
+        "bmp_efficiency is missing required statistical-mode coverage: "
+        "cps=590, pollutant=TN, pathway=surface, cps=590, pollutant=TN, pathway=tile"
+    )
+    with pytest.raises(ValueError, match="bmp_efficiency contains duplicate rows"):
+        validate_statistical_efficiency_coverage(
+            frame.iloc[[0, 0, 1]], [590, 340], ["TN"], ["surface", "tile"])

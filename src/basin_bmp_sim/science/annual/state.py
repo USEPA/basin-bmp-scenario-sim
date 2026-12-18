@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from basin_bmp_sim.science.afo.direct import DirectSource
-from basin_bmp_sim.science.routing.nested_outlets import NestedOutletLoads
+from basin_bmp_sim.science.routing.outlet_delivery import NestedOutletLoads
 
 
 @dataclass

@@ -129,6 +129,24 @@ def load_and_validate_all(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
     """
     normalize_config(cfg)
     validate_config(cfg)
+    return _load_validated_inputs(cfg, logger)
+
+
+def _load_validated_inputs(cfg: Dict[str, Any], logger: Any) -> Dict[str, Any]:
+    """Load and validate datasets after the caller has checked the settings.
+
+    Parameters
+    ----------
+    cfg : dict
+        Normalized annual configuration validated after any overrides.
+    logger : logging.Logger
+        Logger receiving progress messages.
+
+    Returns
+    -------
+    dict
+        Scientific input tables and derived lookup structures.
+    """
     logger.info("Loading and validating input datasets")
     with log_scope(logger=logger):
         domain = spatial._load_domain(cfg, logger)

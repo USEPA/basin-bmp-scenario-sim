@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from hashlib import sha256
 from importlib import metadata
-import json
 from pathlib import Path
 import platform
 
-from basin_bmp_sim.common.provenance import external_factory_source
-from basin_bmp_sim.verification.study_inputs import prepare_verification_study
+from basin_bmp_sim.common.json_io import canonical_json
+from basin_bmp_sim.common.provenance import external_factory_source, read_verified_bytes
+from basin_bmp_sim.verification.study_inputs import VerificationStudy, prepare_verification_study
 
 
 def canonical_bytes(value) -> bytes:
@@ -31,8 +31,7 @@ def canonical_bytes(value) -> bytes:
     bytes
         Compact canonical JSON bytes with sorted object keys.
     """
-    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False,
-                      ensure_ascii=True).encode('ascii')
+    return canonical_json(value).encode('ascii')
 
 
 def content_digest(value) -> str:
@@ -71,13 +70,15 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
-def _text_digest(path: Path) -> str:
+def _text_digest(path: Path, *, expected_hashes=None) -> str:
     """Hash text after normalizing Windows CRLF line endings to LF.
 
     Parameters
     ----------
     path : pathlib.Path
         Filesystem path of the artifact being read or written.
+    expected_hashes : dict or None, optional
+        Plan hashes keyed by absolute path, checked before normalization.
 
     Returns
     -------
@@ -85,7 +86,8 @@ def _text_digest(path: Path) -> str:
         SHA-256 digest after CRLF normalization, independent of the file
         location.
     """
-    return sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+    raw = path.read_bytes() if expected_hashes is None else read_verified_bytes(path, expected_hashes[str(path)])
+    return sha256(raw.replace(b'\r\n', b'\n')).hexdigest()
 
 
 def evaluator_source_sha256(factory: str) -> str:
@@ -178,17 +180,38 @@ def source_identity(study_path) -> dict:
         Configuration, scientific asset, evaluator contract, framework source
         and evaluator entrypoint hashes used to compare evidence across hosts.
     """
-    prepared = prepare_verification_study(study_path)
+    return prepared_identity(prepare_verification_study(study_path))
+
+
+def prepared_identity(prepared: VerificationStudy) -> dict:
+    """Build the initial identity from the plan used by a verification probe.
+
+    Use source_identity on the live study after the probe to check for changes.
+
+    Parameters
+    ----------
+    prepared : VerificationStudy
+        Newly prepared plan and the corresponding configuration and assets.
+
+    Returns
+    -------
+    dict of str to str
+        Portable digests for the inputs, framework and evaluator.
+    """
     plan = prepared.plan
-    configurations = {'study': _text_digest(prepared.source),
-                      'evaluation': _text_digest(Path(plan['evaluation']))}
+
+    hashes = plan['configuration_sha256']
+    configurations = {'study': _text_digest(prepared.source, expected_hashes=hashes),
+                      'evaluation': _text_digest(Path(plan['evaluation']), expected_hashes=hashes)}
     for row in plan['strategies']:
         if 'inventory_source' in row:
             configurations['inventory_source:' + row['name']] = content_digest({
                 'identity': row['inventory_source_identity'], 'inventory_ids': row['inventory_ids'],
             })
         elif 'inline_strategy' not in row:
-            configurations['strategy:' + row['name']] = _text_digest(Path(row['strategy']))
+            configurations['strategy:' + row['name']] = _text_digest(
+                Path(row['strategy']), expected_hashes=hashes,
+            )
     assets = []
     landscape_indexes = {}
     for label, root in prepared.inputs.items():
